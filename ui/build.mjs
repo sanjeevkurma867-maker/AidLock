@@ -11,6 +11,8 @@ writeFileSync(
         "\n" +
         read("wallet.js") +
         "\n" +
+        read("progress.js") +
+        "\n" +
         read("reviewer.js") +
         "\n" +
         read("app.js"),

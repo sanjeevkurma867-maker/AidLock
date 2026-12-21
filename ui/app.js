@@ -34,7 +34,7 @@ function activity() {
           (x) =>
             (filter === "All outcomes" ||
               filter === (x.ok ? "Confirmed" : "Reverted")) &&
-            [x.action, x.block, x.hash, x.sender]
+            [x.action, x.block, x.hash, x.sender, x.reviewer]
               .join(" ")
               .toLowerCase()
               .includes(q),
@@ -98,9 +98,48 @@ function route() {
 }
 window.onhashchange = route;
 el("search").oninput = el("filter").onchange = activity;
+function showProgress(s) {
+  const { rows, text, target } = milestones(s, digest);
+  el("journey").hidden = false;
+  el("guidance").textContent = text;
+  el("jump").dataset.target = target;
+  el("jump").textContent = target === "audit" ? "View ledger ↓" : "Show step ↓";
+  el("steps").replaceChildren(
+    ...rows.map(({ label, hashes, done }, i) => {
+      const item = document.createElement("li");
+      const title = document.createElement("span");
+      title.textContent = (done ? "✓ " : i + 1 + " · ") + label;
+      item.append(title);
+      if (done) item.className = "done";
+      if (hashes.length) {
+        const proof = document.createElement("button");
+        proof.dataset.proof = hashes.join(",");
+        proof.textContent =
+          label === "Review"
+            ? hashes.length + " approved"
+            : "Block " +
+              s.audit.history.find((e) => e.hash === hashes[0]).block;
+        proof.setAttribute(
+          "aria-label",
+          label + " transactions, " + proof.textContent,
+        );
+        item.append(proof);
+      } else {
+        const status = document.createElement("small");
+        status.textContent =
+          !s.partners.some((p) => p.won) && s.closed && i < 5
+            ? "Skipped"
+            : "Pending";
+        item.append(status);
+      }
+      return item;
+    }),
+  );
+}
 function render(s) {
   state = s;
   renderWallet(s);
+  showProgress(s);
   const { audit: a, partners: p } = s;
   el("address").textContent = s.contract;
   el("network").textContent = "Local EVM · Block " + a.block;
@@ -333,7 +372,7 @@ function warn(message) {
   el("network").textContent = "Stale data";
   lock(busy);
 }
-async function snapshot(op) {
+async function snapshot(op, retries = 3) {
   let extras = {};
   try {
     if (op) extras = await walletHeaders(op);
@@ -360,6 +399,12 @@ async function snapshot(op) {
         }
       : {},
   });
+  if (!op && r.status === 409 && retries > 0) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, (4 - retries) * 150 + Math.random() * 100),
+    );
+    return snapshot(null, retries - 1);
+  }
   if (op && [400, 409].includes(r.status)) {
     const { error } = await r.json();
     throw Object.assign(Error(error || "Check the current round and retry."), {
@@ -463,6 +508,30 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.id === "jump" || b.dataset.proof) {
+      const proofs = b.dataset.proof?.split(",");
+      const page = proofs ? "activity" : "overview";
+      if (view !== page) {
+        history.pushState(null, "", "#" + page);
+        route();
+      }
+      let target;
+      if (proofs) {
+        el("filter").value = "All outcomes";
+        el("search").value = "";
+        activity();
+        for (const entry of el("log").querySelectorAll("details")) {
+          entry.open = proofs.includes(entry.dataset.hash);
+          if (entry.open && !target) target = entry;
+        }
+      } else target = el(b.dataset.target);
+      if (!target)
+        return notify("Transaction unavailable. Refresh the round.", true);
+      if (!target.matches("button")) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
+      return;
+    }
     if (b.id === "connect") return connectExternal();
     if (b.id === "disconnect") return detachExternal();
     if (b.id === "network-help") {

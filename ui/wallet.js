@@ -10,7 +10,9 @@ function renderWallet(s) {
       ? "Wallet approvals"
       : n
         ? "Register reviewers"
-        : "Choose approval mode";
+        : eligible
+          ? "Choose approval mode"
+          : "Server approvals";
   el("mode-info").textContent =
     n === 3
       ? seat < 0
@@ -20,7 +22,7 @@ function renderWallet(s) {
         ? "Join from separate tabs. The third wallet starts a new contract with fixed reviewers."
         : eligible
           ? "Join before issuing V07 to use three browser wallets. Issue directly for the server demo."
-          : "Server demo active. Start a new round to use browser wallets.";
+          : "The local server signs for all demo roles. Wallet selection is available in a new round.";
   el("wallet-actions").innerHTML =
     (eligible && seat < 0 ? btn("Join", "Join with test wallet", true) : "") +
     (eligible && n

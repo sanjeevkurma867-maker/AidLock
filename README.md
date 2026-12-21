@@ -27,6 +27,12 @@ From the directory containing package.json run:
 
 Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
 
+## One-tab walkthrough
+
+Issue V07 directly to use server-controlled local accounts. Follow **Show step** to find the next control. Allow both NGOs, claim at B and try a duplicate at A. Seal the one-kit sample. Switch to the altered sample to see review pause, then restore the original. Approve as R1, try an early payout, approve as R2 and pay B. Advance the clock and refund the sponsor.
+
+Select **2 approved** in the progress bar to inspect both reviewer transactions. Select the block under **Pay** to see the confirmed transfer. Filter Activity by **Reverted** to inspect the rejected attempts. The final accounting should show 10 paid, 90 refunded and 0 held in test wei. This mode demonstrates contract rules with one operator. Use the wallet walkthrough below to demonstrate browser signatures.
+
 ## Optional MetaMask reviewer
 
 1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.

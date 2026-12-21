@@ -728,3 +728,49 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+#journey {
+  padding: 16px 22px 12px;
+  margin-bottom: 16px;
+}
+#steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  gap: 8px;
+}
+#steps li {
+  border-top: 3px solid var(--line);
+  padding-top: 8px;
+  font-weight: 650;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+#steps .done { border-color: var(--green); color: var(--green); }
+#steps small, #steps button {
+  margin: 0;
+  min-height: 28px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+}
+#steps small { color: var(--muted); }
+#steps button {
+  color: var(--blue);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#journey .flex { border-top: 1px solid var(--line); padding-top: 10px; }
+#guidance { flex: 1 1 180px; font-weight: 550; }
+#jump { color: var(--blue); min-height: 36px; }
+@media (max-width: 670px) {
+  #steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #journey { padding: 14px; }
+  #steps button { min-height: 36px; }
+}

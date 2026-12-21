@@ -1,0 +1,102 @@
+// Milestones come from confirmed contract events. A failed attempt never advances them.
+function milestones(s, selected) {
+  const history = s.audit.history;
+  const claimed = s.partners.find((p) => p.won);
+  const ngo = s.partners[0].won ? "A" : "B";
+  const approvals = new Map();
+  for (const { event, fields, hash } of history) {
+    if (
+      event === "Approved" &&
+      claimed?.sealed &&
+      fields.ngo === claimed.address &&
+      fields.receipt === claimed.receipt
+    )
+      approvals.set(fields.reviewerAddress, hash);
+  }
+  const rows = [
+    ["Issue", "Issued"],
+    ["Claim", "Redeemed"],
+    ["Seal", "Sealed"],
+    ["Review", "Approved"],
+    ["Pay", "Paid"],
+    ["Refund", "Refunded"],
+  ].map(([label, event]) => {
+    const hashes =
+      event === "Approved"
+        ? [...approvals.values()]
+        : history.filter((e) => e.event === event).map((e) => e.hash);
+    return {
+      label,
+      hashes,
+      done: hashes.length >= (event === "Approved" ? 2 : 1),
+    };
+  });
+  const result = (text, target) => ({ rows, text, target });
+  if (s.audit.warnings.length)
+    return result("Ledger mismatch. Inspect the audit.", "audit");
+  if (s.wallets.length && s.wallets.length < 3)
+    return s.closed
+      ? result("Registration expired. Start a new round.", "reset")
+      : result(
+          "Register three wallets before issuance. " +
+            s.wallets.length +
+            " of 3 joined.",
+          "mode",
+        );
+  if (!claimed && !s.closed) {
+    if (!s.issued)
+      return result(
+        s.wallets.length
+          ? "Reviewers registered. Issue V07."
+          : "For a one-tab demo, issue V07 using local test accounts.",
+        "desk",
+      );
+    return result(
+      s.partners.some((p) => p.allowed)
+        ? "Claim one kit at an authorized NGO."
+        : "Authorize the holder’s choice of NGO.",
+      "desk",
+    );
+  }
+  if (claimed && !claimed.settled) {
+    if (!claimed.sealed)
+      return result(
+        "Check the delivery receipt before sealing it for NGO " + ngo + ".",
+        "evidence-panel",
+      );
+    if (selected !== claimed.receipt)
+      return result(
+        "Receipt mismatch. Restore the sealed file to continue.",
+        "evidence-panel",
+      );
+    if (approvals.size < 2)
+      return result(
+        approvals.size
+          ? "One more distinct reviewer must approve."
+          : "Collect two distinct approvals.",
+        "review",
+      );
+    return result(
+      "Release " + claimed.amount + " test wei to NGO " + ngo + ".",
+      "review",
+    );
+  }
+  if (s.balances[0])
+    return result(
+      s.closed
+        ? "Refund the remaining " + s.balances[0] + " test wei."
+        : "Advance the demo clock to unlock the sponsor refund.",
+      "settlement",
+    );
+  return result(
+    (claimed ? "Settled" : "Closed without a claim") +
+      " · " +
+      s.balances[2] +
+      " paid · " +
+      s.balances[3] +
+      " refunded · " +
+      s.audit.held +
+      " held (test wei)",
+    "audit",
+  );
+}
