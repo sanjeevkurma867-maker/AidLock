@@ -33,6 +33,16 @@ Issue V07 directly to use server-controlled local accounts. Follow **Show step**
 
 Select **2 approved** in the progress bar to inspect both reviewer transactions. Select the block under **Pay** to see the confirmed transfer. Filter Activity by **Reverted** to inspect the rejected attempts. The final accounting should show 10 paid, 90 refunded and 0 held in test wei. This mode demonstrates contract rules with one operator. Use the wallet walkthrough below to demonstrate browser signatures.
 
+## What if a reviewer never returns?
+
+Use a fresh local campaign. Issue V07, allow B, claim at B and seal the sample. Approve only as R1. Under Settlement, advance one hour and refund the sponsor. The sponsor receives 90 test wei and the contract keeps the remaining 10 for review.
+
+1. Choose **Skip to review deadline** and confirm. This advances the local test clock. On chain the deadline is 24 hours after claims close.
+2. Choose **Release expired reserve**. Any account can trigger this accounting change. The contract moves 10 from reserved to available and emits `ReserveReleased`. The caller receives nothing.
+3. Choose **Refund sponsor** again. Inspect both refunds under Activity. The totals should be 100 refunded, 0 paid and 0 held. V07 stays used.
+
+The 24-hour grace period is a prototype policy. Two distinct votes before the cutoff preserve payout rights indefinitely. Neither the sponsor nor a third party can release that approved reserve. An approved NGO that cannot receive a transfer still needs a working withdrawal path. A missed approval window may also leave a genuine delivery unpaid. A real programme would need an agreed review period and dispute process.
+
 ## Optional MetaMask reviewer
 
 1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Open **Wallet options**, choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
@@ -62,7 +72,7 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 
 - contracts/AidLock.sol implements one funded round with immutable roles, a single sealed batch per partner, and a fixed kit price. References are public. Use fictional data only. One voucher per eligible person depends on issuer checks.
 - chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewers sign in a temporary browser tab or through MetaMask. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
-- index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unresolved reserves may stay locked indefinitely.
+- index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unapproved reserves can be released after review expires. Approved funds remain reserved until the NGO successfully withdraws.
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
 - AI-assisted development. Confirm event rules and network before submission. Public deployment, live extension testing, production review and real-world verification are pending.
 

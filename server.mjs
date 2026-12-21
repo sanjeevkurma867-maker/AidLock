@@ -47,6 +47,7 @@ function actions(receipt) {
       for (const j of [1, 2, 3])
         ops["Review " + name + " · R" + j] = () =>
           as(j + 2).approve(addr(i), receipt, gas);
+    ops["Release " + name] = () => as(8).releaseExpired(addr(i), gas);
     ops["Pay " + name] = () => as(i).withdraw(gas);
   }
   ops["Refund"] = () => as(0).refund(gas);
@@ -78,6 +79,7 @@ async function snapshot() {
         ),
         votes: Number(b.votes),
         settled: b.settled,
+        released: b.released,
       };
     }),
   );
@@ -89,6 +91,8 @@ async function snapshot() {
     partners,
     balances,
     log,
+    reviewDeadline: Number(await c.reviewDeadline()),
+    reviewClosed: now >= (await c.reviewDeadline()),
     closed: now >= (await c.deadline()),
   };
 }
@@ -195,7 +199,17 @@ createServer(async (req, res) => {
           });
         }
       } else if (key === "Advance 1h") await s.advance(3601);
-      else {
+      else if (key === "End review") {
+        const now = await s.now();
+        if (
+          now < (await s.contract.deadline()) ||
+          now >= (await s.contract.reviewDeadline())
+        )
+          return send(409, {
+            error: "Close claims first and check the review window.",
+          });
+        await s.advance(Number(await s.contract.reviewDeadline()) - now);
+      } else {
         const digest = req.headers["x-receipt"];
         if (
           /^(Seal|Review) /.test(key) &&

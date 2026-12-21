@@ -35,3 +35,14 @@ test('Sample preview reflects the hashed bytes and disappears for private files'
   assert.equal(preview.hidden,true)
   assert.equal(preview.textContent,'')
 })
+
+test('Review expiry distinguishes a missed threshold from a protected payout',()=>{
+ const partner={won:true,sealed:true,receipt:'ok',votes:1,reviewers:[true,false,false]}
+ const read=()=>reviewDecision({reviewClosed:true,partners:[partner],audit:{warnings:[]}},'ok').verdict
+ assert.equal(read(),'Review expired')
+ partner.released=true
+ assert.equal(read(),'Reserve released')
+ partner.released=false
+ partner.votes=2
+ assert.equal(read(),'Ready for payout')
+})

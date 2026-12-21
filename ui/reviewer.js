@@ -10,6 +10,12 @@ function reviewDecision(state, selected) {
     ['Two distinct approvals', Boolean(batch && batch.votes >= 2)],
     ['Ledger reconciled', state.audit.warnings.length === 0]
   ];
+  if (batch && state.reviewClosed && batch.votes < 2) {
+    return {checks, title: 'NGO ' + names[index] + ' · V07', votes: batch.reviewers,
+      verdict: batch.released ? 'Reserve released' : 'Review expired',
+      next: batch.released ? 'Review closed without a payout. Check Activity for the release.' :
+        'The approval deadline passed. Open Settlement to release the reserve.'};
+  }
   const missing = checks.findIndex(row => !row[1]);
   const message = [
     'Return to Overview to redeem V07.',

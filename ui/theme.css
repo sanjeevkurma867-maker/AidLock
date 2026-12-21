@@ -804,3 +804,7 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
 @media (max-width: 360px) {
   #metrics { grid-template-columns: repeat(2,1fr); }
 }
+#recovery:not(:empty) {
+  border-top: 1px solid var(--line);
+  margin-bottom: 14px;
+}

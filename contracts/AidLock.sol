@@ -6,6 +6,7 @@ contract AidLock {
     address public immutable sponsor;
     address public immutable issuer;
     uint256 public immutable deadline;
+    uint256 public immutable reviewDeadline;
     uint256 public immutable price;
     uint256 public immutable deposit;
     uint256 public available;
@@ -13,7 +14,7 @@ contract AidLock {
     uint256 public paid;
     uint256 public refunded;
 
-    struct Batch { uint256 amount; bytes32 receipt; uint8 votes; bool settled; }
+    struct Batch { uint256 amount; bytes32 receipt; uint8 votes; bool settled; bool released; }
     mapping(address => bool) public partner;
     mapping(address => bool) public reviewer;
     mapping(bytes32 => address) public holder;
@@ -28,6 +29,7 @@ contract AidLock {
     event Sealed(address indexed ngo, bytes32 receipt, uint256 amount);
     event Approved(address indexed ngo, address indexed reviewerAddress, bytes32 receipt);
     event Paid(address indexed ngo, uint256 amount);
+    event ReserveReleased(address indexed ngo, uint256 amount);
     event Refunded(uint256 amount);
 
     constructor(address[6] memory roles, uint256 unitPrice, uint256 end) payable {
@@ -42,6 +44,7 @@ contract AidLock {
         sponsor=msg.sender;
         price=unitPrice;
         deadline=end;
+        reviewDeadline=end + 1 days;
         deposit=available=msg.value;
     }
 
@@ -75,6 +78,7 @@ contract AidLock {
     }
 
     function seal(bytes32 receipt) external {
+        require(block.timestamp < reviewDeadline, "review closed");
         Batch storage b=batches[msg.sender];
         require(b.amount>0 && b.receipt==0 && receipt!=0, "no open batch");
         b.receipt=receipt;
@@ -101,6 +105,7 @@ contract AidLock {
 
     function _approve(address ngo, bytes32 receipt, address signer) private {
         Batch storage b=batches[ngo];
+        require(block.timestamp < reviewDeadline, "review closed");
         require(reviewer[signer] && !voted[ngo][signer], "reviewer or duplicate");
         require(receipt!=0 && receipt==b.receipt && !b.settled, "invalid evidence");
         voted[ngo][signer]=true;
@@ -117,6 +122,18 @@ contract AidLock {
         emit Paid(msg.sender,b.amount);
         (bool ok,)=msg.sender.call{value:b.amount}("");
         require(ok,"transfer failed");
+    }
+
+    // Anyone may clear an abandoned claim. Only the sponsor can collect a refund.
+    // Quorum protects the NGO even if withdrawal happens after the review window.
+    function releaseExpired(address ngo) external {
+        Batch storage b = batches[ngo];
+        require(block.timestamp >= reviewDeadline, "review open");
+        require(b.amount > 0 && b.votes < 2 && !b.released && !b.settled, "not releasable");
+        b.released = true;
+        reserved -= b.amount;
+        available += b.amount;
+        emit ReserveReleased(ngo, b.amount);
     }
 
     function refund() external {

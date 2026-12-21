@@ -97,3 +97,34 @@ test("Busy reads retry, while a rejected action is sent exactly once", async () 
   await assert.rejects(snapshot("Pay B"), /Busy/);
   assert.deepEqual(calls, ["GET", "GET", "GET", "POST"]);
 });
+
+test("An expired claim points to reserve release, then tracks both refunds", () => {
+  const s = fresh();
+  Object.assign(s, {
+    issued: true,
+    closed: true,
+    reviewClosed: true,
+    balances: [0, 10, 0, 90],
+  });
+  Object.assign(s.partners[1], {
+    won: true,
+    votes: 1,
+    sealed: true,
+    receipt: "good",
+  });
+  s.audit.history.push({ event: "Refunded", hash: "first" });
+  assert.match(milestones(s).text, /Release/);
+  s.partners[1].released = true;
+  s.balances = [10, 0, 0, 90];
+  s.audit.history.push({ event: "ReserveReleased", hash: "recovery" });
+  const step = milestones(s);
+  assert.equal(step.rows[4].label, "Release");
+  assert.equal(step.rows[4].done, true);
+  assert.equal(step.rows[5].done, false);
+  assert.match(step.text, /Refund the remaining 10/);
+  s.balances = [0, 0, 0, 100];
+  s.audit.held = 0;
+  s.audit.history.push({ event: "Refunded", hash: "last" });
+  assert.deepEqual(milestones(s).rows[5].hashes, ["first", "last"]);
+  assert.match(milestones(s).text, /Expired without payout/);
+});

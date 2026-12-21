@@ -113,8 +113,9 @@ function showProgress(s) {
   el("jump").dataset.target = target;
   el("jump").textContent = target === "audit" ? "View ledger ↓" : "Show step ↓";
   const expired = s.closed && !s.partners.some((p) => p.won);
+  const lapsed = s.reviewClosed && s.partners.some((p) => p.won && p.votes < 2);
   const current = rows.findIndex(
-    (row, i) => !row.done && (!expired || i === 5),
+    (row, i) => !row.done && (!expired || i === 5) && (!lapsed || i >= 4),
   );
   el("steps").replaceChildren(
     ...rows.map(({ label, hashes, done }, i) => {
@@ -129,16 +130,18 @@ function showProgress(s) {
         const proof = document.createElement("button");
         proof.dataset.proof = hashes.join(",");
         proof.textContent =
-          label === "Review"
-            ? hashes.length + " approved"
-            : "Block " +
-              s.audit.history.find((e) => e.hash === hashes[0]).block;
+          hashes.length > 1 && label !== "Review"
+            ? hashes.length + " transfers"
+            : label === "Review"
+              ? hashes.length + " approved"
+              : "Block " +
+                s.audit.history.find((e) => e.hash === hashes[0]).block;
         proof.setAttribute(
           "aria-label",
           label + " transactions, " + proof.textContent,
         );
         item.append(proof);
-      } else if (expired && i < 5) {
+      } else if ((expired && i < 5) || (lapsed && i < 4)) {
         const status = document.createElement("small");
         status.textContent = "Skipped";
         item.append(status);
@@ -184,27 +187,32 @@ function render(s) {
   const i = p.findIndex((x) => x.won),
     w = p[i],
     ngo = "AB"[i];
-  el("status").innerHTML = tag(
-    w
-      ? "Claimed by " + ngo
+  const lapsed = w && s.reviewClosed && w.votes < 2;
+  el("status").innerHTML = lapsed
+    ? tag(w.released ? "Released" : "Review expired")
+    : tag(
+        w
+          ? "Claimed by " + ngo
+          : s.closed
+            ? "Closed"
+            : s.issued
+              ? "Issued"
+              : "Awaiting issue",
+        w ? "good" : "",
+      );
+  el("guide").textContent = lapsed
+    ? "Review closed without a payout. The voucher remains spent."
+    : w
+      ? w.settled
+        ? "Payment complete. This voucher cannot be used again."
+        : w.sealed
+          ? "Receipt sealed. Two distinct reviewers must approve the payout."
+          : "One kit reserved. Seal the delivery receipt to begin review."
       : s.closed
-        ? "Closed"
+        ? "The redemption window has closed."
         : s.issued
-          ? "Issued"
-          : "Awaiting issue",
-    w ? "good" : "",
-  );
-  el("guide").textContent = w
-    ? w.settled
-      ? "Payment complete. This voucher cannot be used again."
-      : w.sealed
-        ? "Receipt sealed. Two distinct reviewers must approve the payout."
-        : "One kit reserved. Seal the delivery receipt to begin review."
-    : s.closed
-      ? "The redemption window has closed."
-      : s.issued
-        ? "Authorize either partner for ten minutes. Only one can claim the kit."
-        : "Issue this voucher to let the holder authorize a partner.";
+          ? "Authorize either partner for ten minutes. Only one can claim the kit."
+          : "Issue this voucher to let the holder authorize a partner.";
   el("desk").innerHTML = p
     .map((x, j) => {
       const n = "AB"[j];
@@ -249,46 +257,48 @@ function render(s) {
   el("sealed").innerHTML = w?.sealed
     ? "<small>Sealed digest</small><code>" + w.receipt + "</code>"
     : "";
-  el("review").innerHTML = !w
-    ? ""
-    : !w.sealed
-      ? btn("Seal " + ngo, "Seal for NGO " + ngo, true)
-      : "<b>" +
-        w.votes +
-        ' of 3 approved · 2 required</b><div class="buttons">' +
-        (w.settled
-          ? "Paid once"
-          : matches
-            ? s.wallets.length === 3
-              ? voteControls(s, w)
-              : w.reviewers
-                  .map((v, j) =>
-                    v
-                      ? tag("R" + (j + 1) + " ✓", "good")
-                      : btn(
-                          "Review " + ngo + " · R" + (j + 1),
-                          "Approve R" + (j + 1),
-                        ),
-                  )
-                  .join("")
-            : "Review paused") +
-        "</div>" +
-        (mismatch && !w.settled
-          ? ""
-          : btn(
-              "Pay " + ngo,
-              w.settled
-                ? "Test repeat payout"
-                : w.votes >= 2
-                  ? "Pay NGO " + ngo
-                  : "Test early payout",
-              w.votes >= 2 && !w.settled,
-            ));
+  el("review").innerHTML = lapsed
+    ? "Approval window closed. No payment was authorized."
+    : !w
+      ? ""
+      : !w.sealed
+        ? btn("Seal " + ngo, "Seal for NGO " + ngo, true)
+        : "<b>" +
+          w.votes +
+          ' of 3 approved · 2 required</b><div class="buttons">' +
+          (w.settled
+            ? "Paid once"
+            : matches
+              ? s.wallets.length === 3
+                ? voteControls(s, w)
+                : w.reviewers
+                    .map((v, j) =>
+                      v
+                        ? tag("R" + (j + 1) + " ✓", "good")
+                        : btn(
+                            "Review " + ngo + " · R" + (j + 1),
+                            "Approve R" + (j + 1),
+                          ),
+                    )
+                    .join("")
+              : "Review paused") +
+          "</div>" +
+          (mismatch && !w.settled
+            ? ""
+            : btn(
+                "Pay " + ngo,
+                w.settled
+                  ? "Test repeat payout"
+                  : w.votes >= 2
+                    ? "Pay NGO " + ngo
+                    : "Test early payout",
+                w.votes >= 2 && !w.settled,
+              ));
   const decision = reviewDecision(s, digest);
   el("batch-title").textContent = decision.title;
   el("verdict").innerHTML = tag(
     decision.verdict,
-    decision.verdict === "Pending" ? "" : "good",
+    lapsed || decision.verdict === "Pending" ? "" : "good",
   );
   el("checks").innerHTML = decision.checks
     .map(
@@ -317,6 +327,29 @@ function render(s) {
       ? "Unreserved funds are ready to refund."
       : "No funds available for refund."
     : "Advance the local clock to close claims and test the sponsor refund.";
+  const pending = w && !w.released && w.votes < 2 && s.reviewDeadline;
+  const recovery = el("recovery");
+  recovery.replaceChildren();
+  if (pending) {
+    const note = document.createElement("p");
+    note.textContent = lapsed
+      ? "The batch missed the two-approval threshold. Release " +
+        w.amount +
+        " test wei to the refundable balance before refunding the sponsor."
+      : "Two approvals required by " +
+        new Date(s.reviewDeadline * 1000).toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+        }) +
+        " IST (24 hours after claims close).";
+    recovery.append(note);
+    if (s.closed)
+      recovery.insertAdjacentHTML(
+        "beforeend",
+        lapsed
+          ? btn("Release " + ngo, "Release expired reserve", true)
+          : btn("End review", "Skip to review deadline"),
+      );
+  }
   activity();
   lock(busy);
 }
@@ -458,7 +491,7 @@ async function request(op, background = false) {
     if (s.audit.warnings.length)
       warn("Ledger check failed. Review the audit before continuing.");
     if (op) {
-      const failed = op !== "Advance 1h" && !s.log[0].ok;
+      const failed = !["Advance 1h", "End review"].includes(op) && !s.log[0].ok;
       const reason =
         op.startsWith("Claim") && s.partners.some((x) => x.won)
           ? "Voucher already used."
@@ -593,6 +626,14 @@ document.onclick = (e) => {
       !(await ask(
         "Close the redemption window?",
         "Advancing the test clock ends claims for both NGOs. Existing batches can still settle.",
+      ))
+    )
+      return;
+    if (
+      op === "End review" &&
+      !(await ask(
+        "End the review period?",
+        "This advances the local clock to the cutoff. Batches with fewer than two approvals will no longer qualify for payment.",
       ))
     )
       return;

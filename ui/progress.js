@@ -13,12 +13,13 @@ function milestones(s, selected) {
     )
       approvals.set(fields.reviewerAddress, hash);
   }
+  const lapsed = claimed && s.reviewClosed && claimed.votes < 2;
   const rows = [
     ["Issue", "Issued"],
     ["Claim", "Redeemed"],
     ["Seal", "Sealed"],
     ["Review", "Approved"],
-    ["Pay", "Paid"],
+    lapsed ? ["Release", "ReserveReleased"] : ["Pay", "Paid"],
     ["Refund", "Refunded"],
   ].map(([label, event]) => {
     const hashes =
@@ -28,7 +29,9 @@ function milestones(s, selected) {
     return {
       label,
       hashes,
-      done: hashes.length >= (event === "Approved" ? 2 : 1),
+      done:
+        hashes.length >= (event === "Approved" ? 2 : 1) &&
+        (event !== "Refunded" || !s.balances[0]),
     };
   });
   const result = (text, target) => ({ rows, text, target });
@@ -58,7 +61,12 @@ function milestones(s, selected) {
       "desk",
     );
   }
-  if (claimed && !claimed.settled) {
+  if (lapsed && !claimed.released)
+    return result(
+      "Review expired without two approvals. Release the reserve for a sponsor refund.",
+      "settlement",
+    );
+  if (claimed && !claimed.settled && !claimed.released) {
     if (!claimed.sealed)
       return result(
         "Check the delivery receipt before sealing it for NGO " + ngo + ".",
@@ -89,7 +97,11 @@ function milestones(s, selected) {
       "settlement",
     );
   return result(
-    (claimed ? "Settled" : "Closed without a claim") +
+    (claimed?.released
+      ? "Expired without payout"
+      : claimed
+        ? "Settled"
+        : "Closed without a claim") +
       " · " +
       s.balances[2] +
       " paid · " +
