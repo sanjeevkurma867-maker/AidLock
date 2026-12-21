@@ -1,3 +1,6 @@
+import { artifact } from "../compile.mjs";
+import { makeReport } from "../report.mjs";
+import { createVerifier } from "../verification.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 writeFileSync(
@@ -7,6 +10,16 @@ writeFileSync(
     .replace(
       "/*JS*/",
       () =>
+        // Embed the locally compiled contract and shared replay code. Ethers loads on demand.
+        "const localArtifact=" +
+        JSON.stringify(artifact).replaceAll("<", "\\u003c") +
+        ";\n" +
+        createVerifier.toString() +
+        "\n" +
+        makeReport.toString() +
+        "\n" +
+        read("verify.js") +
+        "\n" +
         read("external.js") +
         "\n" +
         read("consent.js") +

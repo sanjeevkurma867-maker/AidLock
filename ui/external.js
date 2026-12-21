@@ -25,7 +25,7 @@ async function signExternal(wallet, round, batch, ethers) {
     batch.amount,
   );
   return {
-    "X-Approval": await injectedSigner(wallet, ethers).signTypedData(
+    "X-Approval": await injectedSigner(wallet, ethers, round).signTypedData(
       domain,
       types,
       message,
@@ -34,7 +34,7 @@ async function signExternal(wallet, round, batch, ethers) {
 }
 
 // EIP-1193 accounts can change while the confirmation window is open.
-function injectedSigner(wallet, ethers) {
+function injectedSigner(wallet, ethers, round) {
   const provider = wallet.provider;
   async function check() {
     if (wallet.detached)
@@ -44,6 +44,7 @@ function injectedSigner(wallet, ethers) {
       throw Error("Account changed. Reconnect the original wallet.");
     if (BigInt(await provider.request({ method: "eth_chainId" })) !== 1337n)
       throw Error("Select the local test network (1337).");
+    await checkDeployment(provider, round, ethers);
     if (wallet.detached)
       throw Error("Wallet disconnected. Reconnect before signing.");
   }
@@ -70,4 +71,28 @@ function injectedSigner(wallet, ethers) {
       return signature;
     },
   };
+}
+
+// Two local servers may both report chain 1337. Match the actual deployment too.
+async function checkDeployment(provider, round, ethers) {
+  const hash = round.report?.deployment;
+  if (!hash)
+    throw Error("Campaign audit unavailable. Refresh before connecting.");
+  let receipt;
+  try {
+    receipt = await provider.request({
+      method: "eth_getTransactionReceipt",
+      params: [hash],
+    });
+  } catch {}
+  if (
+    !receipt ||
+    receipt.transactionHash !== hash ||
+    !receipt.contractAddress ||
+    ethers.getAddress(receipt.contractAddress) !== round.contract ||
+    receipt.status !== "0x1"
+  )
+    throw Error(
+      "Wallet cannot confirm this campaign. Check the exact RPC URL in Network setup.",
+    );
 }

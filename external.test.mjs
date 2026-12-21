@@ -8,10 +8,17 @@ const { approvalMessage, signExternal } = new Function(
     ";return {approvalMessage,signExternal}",
 )();
 const user = ethers.Wallet.createRandom();
+const deployment = ethers.id("fixture");
 const provider = {
   async request({ method, params }) {
     if (method === "eth_accounts") return [user.address];
     if (method === "eth_chainId") return "0x539";
+    if (method === "eth_getTransactionReceipt")
+      return {
+        transactionHash: deployment,
+        status: "0x1",
+        contractAddress: user.address,
+      };
     assert.equal(method, "eth_signTypedData_v4");
     assert.equal(params[0], user.address);
     const data = JSON.parse(params[1]);
@@ -59,8 +66,16 @@ test("External reviewer signs a receipt and cannot vote again through either met
     await assert.rejects(submit(invalid), (e) => e.code === "CALL_EXCEPTION");
   }
   const headers = await signExternal(
-    { provider, address: user.address },
-    { contract: c.target },
+    {
+      provider: {
+        request: (q) =>
+          q.method === "eth_getTransactionReceipt"
+            ? s.provider.send(q.method, q.params)
+            : provider.request(q),
+      },
+      address: user.address,
+    },
+    { contract: c.target, report: { deployment: s.deployment } },
     { address: ngo, receipt, amount: "10" },
     ethers,
   );
@@ -85,7 +100,7 @@ test("Wallet cancellation, changed account and wrong chain stop signing", async 
         address: user.address,
         provider: { request: (req) => override(req) ?? provider.request(req) },
       },
-      { contract: user.address },
+      { contract: user.address, report: { deployment } },
       { address: user.address, receipt, amount: "10" },
       ethers,
     );
@@ -105,4 +120,30 @@ test("Wallet cancellation, changed account and wrong chain stop signing", async 
     ),
     { code: 4001 },
   );
+});
+
+test("Same chain ID with a different deployment stops before the signature prompt", async () => {
+  let prompts = 0;
+  const impostor = {
+    request(q) {
+      if (q.method === "eth_getTransactionReceipt")
+        return {
+          transactionHash: deployment,
+          status: "0x1",
+          contractAddress: ethers.ZeroAddress,
+        };
+      if (q.method === "eth_signTypedData_v4") prompts++;
+      return provider.request(q);
+    },
+  };
+  await assert.rejects(
+    signExternal(
+      { provider: impostor, address: user.address },
+      { contract: user.address, report: { deployment } },
+      { address: user.address, receipt, amount: "10" },
+      ethers,
+    ),
+    /exact RPC URL/,
+  );
+  assert.equal(prompts, 0);
 });

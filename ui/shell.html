@@ -25,14 +25,14 @@
       <div class="wrap flex">
         <a class="brand" href="#overview"
           ><svg width="33" height="36" viewBox="0 0 32 36" aria-hidden="true">
-            <path fill="#3857db" d="M16 0 31 6V20L16 36 1 20V6Z" />
+            <path fill="#086b63" d="M16 0 31 6V20L16 36 1 20V6Z" />
             <path d="M6 19 16 8l10 11-4 4-6-7-6 7Z" fill="white" />
             <path fill="#a5efce" d="m12 25 4-5 4 5-4 4Z" /></svg
           >AidLock</a
         >
         <nav aria-label="Campaign views">
           <a href="#overview">Overview</a><a href="#evidence">Evidence</a
-          ><a href="#activity">Activity</a>
+          ><a href="#activity">Activity</a><a href="#verify">Verify</a>
         </nav>
         <div class="network">
           <i></i><span id="network">Connecting</span
@@ -49,7 +49,7 @@
     <main class="wrap">
       <div class="flex heading">
         <div>
-          <div class="eyebrow">Flood relief <span>/</span> Campaign 01 <span id="storage-mode"></span></div>
+          <div class="eyebrow">Flood relief <span>/</span> V07 <span id="storage-mode"></span></div>
           <h1>Food kit distribution</h1>
         </div>
         <div class="buttons">
@@ -61,20 +61,32 @@
       </div>
       <div id="warning" role="alert" hidden></div>
       <div id="msg" role="status"></div>
-      <section id="journey" aria-label="Voucher progress" hidden>
-        <ol id="steps"></ol>
-        <div class="flex"><strong id="guidance" aria-live="polite"></strong>
+      <div id="verify-view">
+        <section class="verify-start">
+          <small>Settlement report</small>
+          <h2>Follow the funds</h2>
+          <p>Replay contract events up to the report’s block and compare every balance and transfer.</p>
           <div class="buttons">
-            <button id="wallet-toggle" aria-expanded="false" aria-controls="wallet-panel" hidden>Wallet options</button>
-            <button id="issue" class="primary" data-op="Issue V07" hidden>Issue V07</button>
-            <button id="jump">Show step ↓</button>
+            <button class="primary" id="verify-live">Verify current report</button>
+            <label class="file"><svg class="ico"><use href="#upload" /></svg>Open JSON<input type="file" id="verify-file" accept=".json,application/json" /></label>
           </div>
-        </div>
-      </section>
-      <section class="wallet-panel" id="wallet-panel" hidden>
-        <div class="flex"><h2 id="mode">Approval mode</h2><div id="wallet-actions" class="buttons"></div></div>
-        <p id="mode-info"></p><div id="roster" class="buttons"></div>
-      </section>
+          <p class="muted">The file stays in this browser. Verification queries the local node. It cannot prove physical delivery.</p>
+          <details><summary>Test an altered payout</summary><p>Add 1 test wei to the reported payout in a temporary copy. Campaign funds and files stay unchanged.</p><button id="verify-altered">Check altered copy</button></details>
+        </section>
+        <section class="verify-result">
+          <small id="verify-source">Local blockchain</small>
+          <h2 id="verify-result" role="status">Ready to check</h2>
+          <p id="verify-detail">Choose a settlement report from this campaign.</p>
+          <ol id="verify-steps">
+            <li data-check="block">Network and block hash</li>
+            <li data-check="deployment">Contract code and deployment</li>
+            <li data-check="events">Event history and recorded balances</li>
+            <li data-check="escrow">Escrow and total funds</li>
+            <li data-check="report">Report fields and transfers</li>
+          </ol>
+          <div id="verified-summary" hidden></div>
+        </section>
+      </div>
       <section class="balance" id="balance" aria-label="Campaign balances">
         <div class="total">
           <div id="ring">
@@ -89,6 +101,20 @@
         </div>
         <div id="metrics"></div>
       </section>
+      <section id="journey" aria-label="Voucher progress" hidden>
+        <ol id="steps"></ol>
+        <div class="flex"><strong id="guidance" aria-live="polite"></strong>
+          <div class="buttons">
+            <button id="wallet-toggle" aria-expanded="false" aria-controls="wallet-panel" hidden>Wallet options</button>
+            <button id="issue" class="primary" data-op="Issue V07" hidden>Issue V07</button>
+            <button id="jump">Show step ↓</button>
+          </div>
+        </div>
+      </section>
+      <section class="wallet-panel" id="wallet-panel" hidden>
+        <div class="flex"><h2 id="mode">Approval mode</h2><div id="wallet-actions" class="buttons"></div></div>
+        <p id="mode-info"></p><div id="roster" class="buttons"></div>
+      </section>
       <div id="layout">
         <div id="left">
           <section id="voucher">
@@ -100,22 +126,22 @@
               <svg class="art" viewBox="0 0 186 130" aria-hidden="true">
                 <defs>
                   <g id="kit">
-                    <path fill="#a9bffe" d="M0 15 27 0l27 15-27 16Z" />
-                    <path fill="#eef3ff" d="M0 15v32l27 16V31Z" />
-                    <path fill="#7694fa" d="M54 15v32L27 63V31Z" />
-                    <path fill="#284bba" d="m10 9 7-4 27 16v11l-7 4V25Z" />
+                    <path fill="#8de4d0" d="M0 15 27 0l27 15-27 16Z" />
+                    <path fill="#edfff8" d="M0 15v32l27 16V31Z" />
+                    <path fill="#42b69d" d="M54 15v32L27 63V31Z" />
+                    <path fill="#075d56" d="m10 9 7-4 27 16v11l-7 4V25Z" />
                     <path
-                      fill="#3353c9"
+                      fill="#168272"
                       d="m11 32 5 3v5l5 3v5l-5-3v5l-5-3v-5l-5-3v-5l5 3Z"
                     />
                   </g>
                 </defs>
-                <g stroke="#b6cfff" fill="none" opacity=".26">
+                <g stroke="#92e6d3" fill="none" opacity=".26">
                   <circle cx="94" cy="66" r="63" />
                   <circle cx="94" cy="66" r="84" />
                   <path d="m0 97 178-90M0 127l186-94M12 0l174 94M0 23l186 99" />
                 </g>
-                <path fill="#203fb1" d="m22 89 74-31 73 35-73 36Z" />
+                <path fill="#034b49" d="m22 89 74-31 73 35-73 36Z" />
                 <use href="#kit" x="38" y="42" />
                 <use href="#kit" x="95" y="42" />
                 <use href="#kit" x="66" y="59" />
@@ -202,7 +228,7 @@
             </div>
           </section>
           <section id="audit">
-            <h2>Ledger check</h2>
+            <div class="flex"><h2>Ledger check</h2><a href="#verify">Verify report →</a></div>
             <p id="proof"></p>
             <div id="report-tools" hidden>
               <button id="download-report">Save settlement report</button>
@@ -221,7 +247,7 @@
       <h2>Local test network</h2>
       <p>In a browser with MetaMask, use a dedicated test account. Add a custom network named AidLock Local with chain ID 1337 and symbol ETH.</p>
       <code id="rpc-url"></code>
-      <p>Select this network, connect, then register before issuance. After refreshing, reconnect the same account. No deposit, secret phrase or real funds are needed.</p>
+      <p>Use this exact RPC URL. Another local campaign may also use chain ID 1337. Connect before issuance and select your role. After refreshing, reconnect the same account. No deposit, secret phrase or real funds are needed.</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog id="confirm">

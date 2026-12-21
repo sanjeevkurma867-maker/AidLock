@@ -351,6 +351,8 @@ try {
         if (method === "eth_accounts" || method === "eth_requestAccounts")
           return [account.address];
         if (method === "eth_chainId") return network;
+        if (method === "eth_getTransactionReceipt")
+          return (await rpc(method, params)).result;
         assert.equal(method, "eth_signTypedData_v4");
         assert.equal(params[0], account.address);
         const { domain, types, message, primaryType } = JSON.parse(params[1]);

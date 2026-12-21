@@ -9,7 +9,7 @@ const btn = (op, label = op, highlight = false) =>
   label +
   "</button>";
 const sample = "AidLock | Flood relief | V07 | kits=1";
-const colors = ["#7b9dff", "#ffbd57", "#47d7aa", "#b7c4da"];
+const colors = ["#67dbc3", "#ffbc66", "#95baff", "#cdbcf4"];
 let state,
   digest = "",
   fileName = "",
@@ -82,10 +82,10 @@ function activity() {
       .join("") || "<p>No transactions match these filters.</p>";
 }
 function route() {
-  view = ["activity", "evidence"].includes(location.hash.slice(1))
+  view = ["activity", "evidence", "verify"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "overview";
-  document.body.classList.remove("overview", "activity", "evidence");
+  document.body.classList.remove("overview", "activity", "evidence", "verify");
   document.body.classList.add(view);
   document
     .querySelectorAll("nav a")
@@ -128,7 +128,8 @@ function showProgress(s) {
     ...rows.map(({ label, hashes, done }, i) => {
       const item = document.createElement("li");
       const title = document.createElement("span");
-      title.textContent = (done ? "✓ " : i + 1 + " · ") + label;
+      title.dataset.number = done ? "✓" : String(i + 1);
+      title.textContent = label;
       item.append(title);
       if (done) item.className = "done";
       if (i === current && !s.audit.warnings.length)
@@ -158,6 +159,7 @@ function showProgress(s) {
   );
 }
 function render(s) {
+  if (state && state.contract !== s.contract) clearVerification();
   state = s;
   renderWallet(s);
   showProgress(s);
@@ -568,7 +570,9 @@ async function request(op, background = false) {
           : op.startsWith("Pay")
             ? s.partners.some((x) => x.settled)
               ? "Already paid."
-              : "Two approvals required."
+              : s.partners.some((p) => p.won && [1, 2].includes(p.delivery))
+                ? "Waiting for the beneficiary to confirm delivery."
+                : "Two approvals required."
             : "Check permissions and campaign status.";
       notify(
         failed
@@ -618,6 +622,8 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.id === "verify-live" || b.id === "verify-altered")
+      return verifyInBrowser(b.id === "verify-altered" ? "altered" : "live");
     if (b.id === "wallet-toggle") {
       const open = b.getAttribute("aria-expanded") !== "true";
       b.setAttribute("aria-expanded", String(open));

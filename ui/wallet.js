@@ -134,11 +134,11 @@ async function walletHeaders(op) {
     const wallet = sessionWallet;
     if (!wallet?.provider || mySeat(state) >= 0)
       throw Error("Connect a separate holder account.");
-    await injectedSigner(wallet, await walletLibrary()).check();
+    await injectedSigner(wallet, await walletLibrary(), state).check();
     return { "X-Holder": wallet.address };
   }
   const signer = connectedHolder(state)
-    ? injectedSigner(sessionWallet, await walletLibrary())
+    ? injectedSigner(sessionWallet, await walletLibrary(), state)
     : holderSigner;
   if (op === "Dispute delivery" || op === "Confirm delivery")
     return signDelivery(signer, state, op === "Confirm delivery", digest);
@@ -152,6 +152,8 @@ async function walletHeaders(op) {
   if (op !== "Sign" && op !== "Join") return {};
   const { Wallet, Interface } = await walletLibrary();
   if (op === "Join") {
+    if (sessionWallet?.provider)
+      await injectedSigner(sessionWallet, await walletLibrary(), state).check();
     sessionWallet ??= Wallet.createRandom();
     return { "X-Address": sessionWallet.address };
   }
@@ -211,10 +213,15 @@ async function connectExternal() {
     throw Error(
       "Choose the original beneficiary or a registered reviewer account.",
     );
+  await injectedSigner(
+    { provider, address },
+    await walletLibrary(),
+    state,
+  ).check();
   if (sessionWallet?.provider) detachExternal();
   sessionWallet = { provider, address };
   for (const event of ["accountsChanged", "chainChanged", "disconnect"])
     provider.on?.(event, detachExternal);
   render(state);
-  notify("Wallet connected. No approval signed.");
+  notify("Campaign deployment matched. No approval signed.");
 }
