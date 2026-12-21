@@ -713,3 +713,7 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
 #checks .flex {border-top:1px solid var(--line);padding:10px 0}
 #votes {margin-top:12px}
 #next-review {font-weight:600;color:var(--ink)}
+.wallet-panel{margin-bottom:16px;padding:16px 22px;border-left:4px solid var(--blue)}
+.wallet-panel p{margin:6px 0 0}
+#roster:not(:empty){margin-top:12px}
+#roster .tag{font-family:ui-monospace,monospace}

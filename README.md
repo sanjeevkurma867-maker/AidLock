@@ -13,7 +13,7 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Branch ownership](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
-The current build uses local test accounts. A separate signing demo uses disposable browser wallets. External wallet integration, an approved public test network and the final submission video are pending.
+The current build uses local test accounts. The main dashboard supports disposable browser wallets for reviewers. External wallet integration, an approved public test network and the final submission video are pending.
 
 [Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
@@ -27,7 +27,15 @@ From the directory containing package.json run:
 
 Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
 
-## Reproduce the demo
+## Recommended demo · one contract from redemption to payment
+
+1. Open the main dashboard in three tabs. Before issuing the voucher, click **Join with test wallet** once per tab. Keep tabs open without reloading. The third registration deploys the funded contract with three fixed reviewer addresses. Anyone can inspect the activity in a fourth tab.
+2. Issue V07, authorize both NGOs, claim at B and try a duplicate at A. Expect 10 test wei reserved. Seal the one-kit sample under Evidence.
+3. In a registered tab, try the altered receipt. Approval disappears. Restore the matching sample and sign. Try an early payout. It should revert. Use another registered tab to sign the same receipt. If using a custom file, select the identical bytes in both tabs.
+4. Pay B once, verify both signers under Activity, and export the audit. Advance the clock and refund the remaining 90. No real money is used. The temporary wallet is lost on reload. A new round clears local history.
+5. Run `npm run test:wallet` to repeat the HTTP flow on a separate temporary server, including blocked direct server approvals, altered receipts and duplicate signatures.
+
+## Quick server-only demo
 
 1. Issue V07. Allow A and B before claiming. Consent expires after ten minutes.
 2. Claim at A, then at B. The second transaction reverts. Expand both receipts. Only 10 of 100 wei are reserved.
@@ -39,10 +47,10 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 ## Scope and limits
 
 - contracts/AidLock.sol implements one funded round with immutable roles, a single sealed batch per partner, and a fixed kit price. References are public. Use fictional data only. One voucher per eligible person depends on issuer checks.
-- chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. server.mjs controls all test signers on loopback. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
+- chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewer keys stay inside individual browser tabs. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
 - index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unresolved reserves may stay locked indefinitely.
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
-- AI-assisted development. Confirm event rules and network before submission. Public deployment, independent wallet signing, evidence upload, production review and real-world verification are pending.
+- AI-assisted development. Confirm event rules and network before submission. Public deployment, persistent external wallets, production review and real-world verification are pending.
 
 ## Audit and evidence
 

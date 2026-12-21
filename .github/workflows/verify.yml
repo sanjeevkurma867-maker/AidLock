@@ -29,3 +29,6 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:4398/state -o /dev/null
           node smoke.mjs
+
+      - name: Verify dashboard wallet approvals
+        run: npm run test:wallet

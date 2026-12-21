@@ -61,6 +61,10 @@
       </div>
       <div id="warning" role="alert" hidden></div>
       <div id="msg" role="status"></div>
+      <section class="wallet-panel">
+        <div class="flex"><h2 id="mode">Approval mode</h2><div id="wallet-actions" class="buttons"></div></div>
+        <p id="mode-info"></p><div id="roster" class="buttons"></div>
+      </section>
       <section class="balance" id="balance" aria-label="Campaign balances">
         <div class="total">
           <div id="ring">
@@ -192,7 +196,7 @@
         </div>
       </div>
       <footer class="flex">
-        <span>Local demonstration · One server controls all test accounts</span
+        <span id="mode-footer">Local demonstration</span
         ><span id="sync"></span>
       </footer>
     </main>

@@ -30,26 +30,7 @@ export async function createRound(addresses) {
     await chain.close();
     throw e;
   }
-  const data = c.interface.encodeFunctionData("approve", [ngo, digest]);
-  async function submit(raw) {
-    const tx = Transaction.from(raw);
-    if (!tx.isSigned() || !reviewers.includes(tx.from))
-      throw Error("Unregistered reviewer");
-    if (
-      tx.chainId !== 1337n ||
-      tx.type !== 0 ||
-      tx.to !== c.target ||
-      tx.value !== 0n ||
-      tx.data !== data ||
-      tx.gasPrice !== 3000000000n ||
-      tx.gasLimit !== 200000n ||
-      tx.nonce !== 0
-    )
-      throw Error("Unexpected approval details");
-    if (await c.voted(ngo, tx.from)) throw Error("Already voted");
-    if ((await c.batches(ngo)).settled) throw Error("Already settled");
-    await mine(provider.broadcastTransaction(raw));
-  }
+  const submit = (raw) => relayVote(chain, reviewers, ngo, digest, raw);
   async function snapshot() {
     const balances = await Promise.all(
       ["available", "reserved", "paid", "refunded"].map(async (k) =>
@@ -75,4 +56,28 @@ export async function createRound(addresses) {
     withdraw: () => mine(as(1).withdraw({ gasLimit: 300000 })),
     close: chain.close,
   };
+}
+
+// Both local applications enforce the same restricted transaction envelope.
+export async function relayVote(chain, reviewers, ngo, digest, raw) {
+  const { contract: c, provider } = chain;
+  const data = c.interface.encodeFunctionData("approve", [ngo, digest]);
+
+  const tx = Transaction.from(raw);
+  if (!tx.isSigned() || !reviewers.includes(tx.from))
+    throw Error("Unregistered reviewer");
+  if (
+    tx.chainId !== 1337n ||
+    tx.type !== 0 ||
+    tx.to !== c.target ||
+    tx.value !== 0n ||
+    tx.data !== data ||
+    tx.gasPrice !== 3000000000n ||
+    tx.gasLimit !== 200000n ||
+    tx.nonce !== 0
+  )
+    throw Error("Unexpected approval details");
+  if (await c.voted(ngo, tx.from)) throw Error("Already voted");
+  if ((await c.batches(ngo)).settled) throw Error("Already settled");
+  return mine(provider.broadcastTransaction(raw));
 }

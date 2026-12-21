@@ -99,6 +99,7 @@ window.onhashchange = route;
 el("search").oninput = el("filter").onchange = activity;
 function render(s) {
   state = s;
+  renderWallet(s);
   const { audit: a, partners: p } = s;
   el("address").textContent = s.contract;
   el("network").textContent = "Local EVM · Block " + a.block;
@@ -211,7 +212,7 @@ function render(s) {
         (w.settled
           ? "Paid once"
           : matches
-            ? w.reviewers
+            ? s.wallets.length===3 ? voteControls(s,w) : w.reviewers
                 .map((v, j) =>
                   v
                     ? tag("R" + (j + 1) + " ✓", "good")
@@ -262,6 +263,7 @@ function lock(flag) {
     if (b.closest("dialog") || b.id === "search") return;
     b.disabled =
       flag ||
+      (state?.wallets.length>0&&state.wallets.length<3&&b.dataset.op&&b.dataset.op!=="Join") ||
       ((stale || !state) && !!b.dataset.op) ||
       (!state && b.id === "reset") ||
       (b.dataset.op === "Refund" && (!state?.closed || !state.balances[0])) ||
@@ -304,7 +306,7 @@ async function snapshot(op) {
     method: op ? "POST" : "GET",
     cache: "no-store",
     signal: AbortSignal.timeout(9000),
-    headers: op ? { "X-AidLock": "local", "X-Receipt": digest } : {},
+    headers: op ? { "X-AidLock": "local", "X-Receipt": digest, "X-Round":state.contract,...await walletHeaders(op) } : {},
   });
   if (!r.ok) throw Error("Could not verify campaign state.");
   return r.json();
@@ -316,7 +318,7 @@ async function request(op, background = false) {
       if (
         before.contract !== state?.contract ||
         before.audit.block !== state.audit.block ||
-        before.closed !== state.closed ||
+        before.closed !== state.closed || (op!=="Join"&&JSON.stringify(before.wallets)!==JSON.stringify(state.wallets)) ||
         JSON.stringify(before.partners) !== JSON.stringify(state.partners) ||
         before.audit.warnings.length > 0
       ) {
@@ -332,7 +334,7 @@ async function request(op, background = false) {
       stale ||
       s.contract !== state?.contract ||
       s.audit.block !== state.audit.block ||
-      JSON.stringify(s.partners) !== JSON.stringify(state.partners) ||
+      JSON.stringify(s.wallets)!==JSON.stringify(state.wallets)||JSON.stringify(s.partners) !== JSON.stringify(state.partners) ||
       s.closed !== state.closed;
     stale = false;
     readTime = Date.now();
@@ -447,15 +449,19 @@ document.onclick = (e) => {
       ))
     )
       return;
+    if(op==="Sign"){
+      const batch=state.partners.find(p=>p.won)
+      if(!batch||digest!==batch.receipt||!await ask("Sign as R"+(mySeat(state)+1)+"?", "Approve 10 test wei for NGO "+(state.partners[0].won?"A":"B")+" against "+fileName+" in this local round. This vote cannot be undone."))return
+    }
     if (op) notify("Waiting for the local chain…");
     await request(op);
   });
 };
 function poll() {
-  if (busy || document.hidden || Date.now() - readTime < 5000) return;
+  if (busy || document.hidden || Date.now() - readTime < 1500) return;
   run(() => request(null, true));
 }
-setInterval(poll, 15000);
+setInterval(poll, 4000);
 document.addEventListener("visibilitychange", poll);
 route();
 run(async () => {
