@@ -709,3 +709,7 @@ body:not(.activity) #filters,
   background: #fff0ec;
   color: var(--red);
 }
+body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
+#checks .flex {border-top:1px solid var(--line);padding:10px 0}
+#votes {margin-top:12px}
+#next-review {font-weight:600;color:var(--ink)}

@@ -715,6 +715,10 @@ body:not(.activity) #filters,
   background: #fff0ec;
   color: var(--red);
 }
+body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
+#checks .flex {border-top:1px solid var(--line);padding:10px 0}
+#votes {margin-top:12px}
+#next-review {font-weight:600;color:var(--ink)}
 
   </style>
   <body>
@@ -857,6 +861,14 @@ body:not(.activity) #filters,
           </section>
         </div>
         <div id="right">
+          <section id="reviewer-panel" aria-label="Reviewer workspace">
+            <div class="flex"><h2>Reviewer checklist</h2><span id="verdict"></span></div>
+            <p id="batch-title"></p>
+            <div id="checks"></div>
+            <div class="buttons" id="votes"></div>
+            <p id="next-review"></p>
+            <div class="muted">Demo roles share a server. Inspect the actual receipt before approving. A matching file alone cannot prove delivery.</div>
+          </section>
           <section id="activity-panel">
             <div class="flex">
               <h2>Transaction history</h2>
@@ -908,7 +920,37 @@ body:not(.activity) #filters,
       </form>
     </dialog>
     <script>
-      const el = (id) => document.getElementById(id);
+      // The reviewer view explains a decision. Only the Solidity contract can pay.
+function reviewDecision(state, selected) {
+  const index = state.partners.findIndex(p => p.won);
+  const batch = state.partners[index];
+  const names = ['A', 'B'];
+  const checks = [
+    ['Voucher claimed', Boolean(batch)],
+    ['Receipt sealed', Boolean(batch?.sealed)],
+    ['Selected file matches', Boolean(batch?.sealed && selected === batch.receipt)],
+    ['Two distinct approvals', Boolean(batch && batch.votes >= 2)],
+    ['Ledger reconciled', state.audit.warnings.length === 0]
+  ];
+  const missing = checks.findIndex(row => !row[1]);
+  const message = [
+    'Return to Overview to redeem V07.',
+    'Check the receipt before sealing it.',
+    'Select the original receipt to resume review.',
+    'Collect another approval from a different reviewer.',
+    'Check the ledger warning before proceeding.'
+  ];
+  if (batch?.votes === 0) message[3] = 'Two reviewers still need to approve this batch.';
+  return {
+    checks, title: batch ? 'NGO ' + names[index] + ' · V07' : 'Voucher V07',
+    verdict: batch?.settled ? 'Paid' : missing < 0 ? 'Ready for payout' : 'Pending',
+    next: batch?.settled ? 'Payment complete. Check Activity for the transaction.' :
+      missing < 0 ? 'The claiming NGO can now withdraw 10 test wei.' : message[missing],
+    votes: batch?.reviewers ?? [false, false, false]
+  };
+}
+
+const el = (id) => document.getElementById(id);
 const btn = (op, label = op, highlight = false) =>
   '<button data-op="' +
   op +
@@ -1144,6 +1186,16 @@ function render(s) {
                   : "Test early payout",
               w.votes >= 2 && !w.settled,
             ));
+  const decision = reviewDecision(s, digest);
+  el("batch-title").textContent = decision.title;
+  el("verdict").innerHTML = tag(decision.verdict, decision.verdict === "Pending" ? "" : "good");
+  el("checks").innerHTML = decision.checks.map(([name, pass]) =>
+    '<div class="flex">' + name + tag(pass ? "Passed" : "Pending", pass ? "good" : "") + '</div>'
+  ).join("");
+  el("votes").innerHTML = decision.votes.map((yes, index) =>
+    tag("R" + (index + 1) + (yes ? " approved" : " waiting"), yes ? "good" : "")
+  ).join("");
+  el("next-review").textContent = decision.next;
   el("round").innerHTML = tag(
     s.closed ? "Closed" : "Open",
     s.closed ? "" : "good",

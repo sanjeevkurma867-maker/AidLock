@@ -4,5 +4,5 @@ writeFileSync(
   new URL("../index.html", import.meta.url),
   read("shell.html")
     .replace("/*CSS*/", () => read("theme.css"))
-    .replace("/*JS*/", () => read("app.js")),
+    .replace("/*JS*/", () => read("reviewer.js") + "\n" + read("app.js")),
 );

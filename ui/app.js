@@ -234,6 +234,16 @@ function render(s) {
                   : "Test early payout",
               w.votes >= 2 && !w.settled,
             ));
+  const decision = reviewDecision(s, digest);
+  el("batch-title").textContent = decision.title;
+  el("verdict").innerHTML = tag(decision.verdict, decision.verdict === "Pending" ? "" : "good");
+  el("checks").innerHTML = decision.checks.map(([name, pass]) =>
+    '<div class="flex">' + name + tag(pass ? "Passed" : "Pending", pass ? "good" : "") + '</div>'
+  ).join("");
+  el("votes").innerHTML = decision.votes.map((yes, index) =>
+    tag("R" + (index + 1) + (yes ? " approved" : " waiting"), yes ? "good" : "")
+  ).join("");
+  el("next-review").textContent = decision.next;
   el("round").innerHTML = tag(
     s.closed ? "Closed" : "Open",
     s.closed ? "" : "good",
