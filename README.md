@@ -42,3 +42,7 @@ Edit ui/shell.html, ui/theme.css and ui/app.js, then run `npm run build` and ref
 The browser checks state periodically while visible and before submitting a write. These checks reduce stale actions but do not replace contract validation. The local chain clock updates on mined blocks. Consent or expiry may change at the next transaction. If a response times out, refresh and inspect Activity before retrying.
 
 For an isolated HTTP check without losing the open campaign run `PORT=4488 npm run dev` and in another terminal `PORT=4488 node smoke.mjs`. The smoke script resets the specified server.
+
+## Git collaboration
+
+See [TEAM.md](TEAM.md) for branch ownership and pull requests. The generated index.html stays local. Running `npm run dev` builds it automatically. After pulling UI changes, rebuild and refresh the browser.
