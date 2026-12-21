@@ -10,13 +10,13 @@ From the directory containing package.json run:
     npm test
     npm run dev
 
-Open http://127.0.0.1:4397 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
+Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
 
 ## Reproduce the demo
 
 1. Issue V07. Allow A and B before claiming. Consent expires after ten minutes.
 2. Claim at A, then at B. The second transaction reverts. Expand both receipts. Only 10 of 100 wei are reserved.
-3. Seal A. Review A as R1, try Pay A and observe the rejection. Review A as R2. Pay A twice. Only the first succeeds.
+3. Seal the sample receipt for A. Choose Altered sample to see a mismatch, then restore Sample receipt. Approve R1 and test early payout. Approve R2. Pay A twice. Only the first succeeds.
 4. Advance 1h on the development chain. Refund the unused 90 wei. Use New round to discard local history and try B first.
 
 For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets the local campaign before and after testing. The clock control uses development RPC and does not create a transaction.
@@ -25,6 +25,12 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 
 - contracts/AidLock.sol implements one funded round with immutable roles, a single sealed batch per partner, and a fixed kit price. References are public. Use fictional data only. One voucher per eligible person depends on issuer checks.
 - chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. server.mjs controls all test signers on loopback. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
-- index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The sample evidence is fixed. A digest does not establish delivery. Unresolved reserves may stay locked indefinitely.
+- index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unresolved reserves may stay locked indefinitely.
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
 - AI-assisted development. Confirm event rules and network before submission. Public deployment, independent wallet signing, evidence upload, production review and real-world verification are pending.
+
+## Audit and evidence
+
+Export audit downloads a JSON snapshot. Compare audit.totals with balances (available, reserved, paid, refunded in test wei). The server replays the contract events, compares them with contract storage, and checks the escrow balance on the same node. This is a consistency check. The server is still trusted. Reverted transactions appear in log but emit no accepted events. The downloaded file is unsigned.
+
+Reviewers should actually inspect the document before approving. The contract checks that a supplied digest matches the sealed value. A person can copy a public digest without opening the original file. No document authenticity or proof of delivery is implied.

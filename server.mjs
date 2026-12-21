@@ -1,8 +1,10 @@
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
-import {setup, voucher, receipt, mine} from './chain.mjs'
-const host='127.0.0.1:4397'
-const html=readFileSync(new URL('./index.html',import.meta.url))
+import {audit} from './audit.mjs'
+import {setup, voucher, mine} from './chain.mjs'
+const port=Number(process.env.PORT||4398)
+const host='127.0.0.1:'+port
+
 let s,log,busy=false
 const addr=i=>s.actors[i].address
 async function reset(){
@@ -16,7 +18,7 @@ function record(action,tx){
  log.unshift({action,hash:tx.hash,block:tx.blockNumber,ok:tx.status===1,gas:String(tx.gasUsed),sender:tx.from})
 }
 const gas={gasLimit:400000}
-function actions(){
+function actions(receipt){
  const {as}=s
  const ops={'Issue V07':()=>as(6).issue(voucher,addr(7),gas)}
  for(const [i,name] of [[1,'A'],[2,'B']]){
@@ -36,16 +38,16 @@ async function snapshot(){
  const winner=await c.redeemedBy(voucher)
  const partners=await Promise.all([1,2].map(async i=>{
   const b=await c.batches(addr(i))
-  return {allowed:(await c.consentUntil(voucher,addr(i)))>now,won:winner===addr(i),sealed:b.receipt===receipt,votes:Number(b.votes),settled:b.settled}
+  return {allowed:(await c.consentUntil(voucher,addr(i)))>now,won:winner===addr(i),receipt:b.receipt,sealed:BigInt(b.receipt)!==0n,reviewers:await Promise.all([3,4,5].map(j=>c.voted(addr(i),addr(j)))),votes:Number(b.votes),settled:b.settled}
  }))
- return {contract:c.target,issued:(await c.holder(voucher))===addr(7),partners,balances,log,closed:now>=await c.deadline()}
+ return {audit:await audit(s,balances),contract:c.target,issued:(await c.holder(voucher))===addr(7),partners,balances,log,closed:now>=await c.deadline()}
 }
 await reset()
 createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  const send=(status,obj)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
  if(req.headers.host!==host)return send(403,{})
- if(req.method==='GET' && req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});return res.end(html)}
+ if(req.method==='GET' && req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});return res.end(readFileSync(new URL('./index.html',import.meta.url)))}
  if(busy)return send(409,{error:'Busy. Refresh to see the latest state.'})
  busy=true
  try{
@@ -54,7 +56,9 @@ createServer(async(req,res)=>{
    if(key==='New round')await reset()
    else if(key==='Advance 1h')await s.advance(3601)
    else {
-    const ops=actions()
+    const digest=req.headers['x-receipt']
+    if(/^(Seal|Review) /.test(key)&&!/^0x[0-9a-f]{64}$/.test(digest||''))return send(400,{error:'Select a receipt first'})
+    const ops=actions(digest)
     if(!Object.hasOwn(ops,key))return send(404,{})
     try{record(key,await mine(ops[key]()))}
     catch(e){if(e.receipt?.status!==0)throw e;record(key,e.receipt)}
@@ -63,4 +67,4 @@ createServer(async(req,res)=>{
   send(200,await snapshot())
  }catch(e){console.error(e.message);send(500,{error:'Local chain error. Reload to check state.'})}
  finally{busy=false}
-}).listen(4397,'127.0.0.1',()=>console.log('http://'+host))
+}).listen(port,'127.0.0.1',()=>console.log('http://'+host))
