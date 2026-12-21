@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>AidLock • Local chain</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5f0;color:#133e40;font:15px/1.5 system-ui;margin:0}main{max-width:1110px;margin:auto;padding:28px}header,.flex{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #cedbd6;padding-bottom:18px}strong{font-size:25px;letter-spacing:-1px}small{font:600 12px monospace;letter-spacing:1px}h1{font:clamp(34px,5vw,56px) Georgia;margin:34px 0 8px}p{margin:5px 0 15px;color:#486265}code{overflow-wrap:anywhere;font-size:12px}button{background:white;border:1px solid #abc4bc;padding:10px 14px;border-radius:9px;color:#155451;font:600 14px system-ui;cursor:pointer}button:hover,button.primary{background:#006b59;color:white}button:disabled{opacity:.5}.panel{background:white;border:1px solid #dae3dc;border-radius:16px;padding:20px;margin-bottom:15px}.balances{display:grid;grid-template-columns:repeat(4,1fr);background:#11373c;color:#b4ebd2;margin:25px 0 18px;border-radius:16px;padding:20px}.balances b{display:block;font-size:32px;color:white}.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.controls{display:flex;gap:7px;flex-wrap:wrap}h2{font-size:18px;margin:0 0 7px}summary{cursor:pointer;font-size:14px;padding:11px 0;border-top:1px solid #dde5e2}details{overflow-wrap:anywhere}details b{color:#007257}details.fail b{color:#b24322}#guide{background:#dbf0e6;padding:16px;border-radius:12px;margin-bottom:18px}#msg{color:#9b3416}#log{max-height:540px;overflow:auto}@media(max-width:760px){.grid{grid-template-columns:1fr}.balances{grid-template-columns:1fr 1fr}main{padding:15px}}
+</style><main><header><strong>AidLock</strong><small>LOCAL EVM · TEST ACCOUNTS</small><button>New round</button></header>
+<h1>One voucher, one payout.</h1><p>Flood relief / Food kit V07 · 10 wei per kit · 100 test wei funded</p><code id="address"></code>
+<div id="funds" class="balances"></div><div id="guide" role="status">Reading the contract…</div><div id="msg" role="alert"></div>
+<div class="grid"><div id="desk"></div><div><div class="panel"><h2>Transaction receipts</h2><p>Open a row to inspect its local transaction hash.</p><div id="log"></div></div><div class="panel"><h2>Campaign clock</h2><p id="clock"></p><div class="controls"><button>Advance 1h</button><button>Refund</button></div></div></div></div>
+<p>Local development only. This server controls all test signers. New round replaces the local chain and clears its history. The sample receipt is the Keccak-256 digest of “Sample delivery receipt 07”.</p></main>
+<script>
+const el=id=>document.getElementById(id)
+const buttons=names=>'<div class="controls">'+names.map(n=>'<button>'+n+'</button>').join('')+'</div>'
+function render(s){
+ el('address').textContent='Contract '+s.contract
+ el('funds').innerHTML=['Available','Reserved','Paid','Refunded'].map((n,i)=>'<div>'+n+'<b>'+s.balances[i]+'</b></div>').join('')
+ const w=s.partners.findIndex(p=>p.won), a=s.partners[w],n=['A','B'][w]
+ el('guide').textContent=s.closed?'Round closed. Refund unused funds and settle outstanding claims.':!s.issued?'Issue voucher V07 to the local holder.':!a?'Allow both partners, then claim at either NGO. Permissions expire in ten minutes.':!a.sealed?'NGO '+n+' claimed V07. Try the other NGO, then seal the winning batch.':a.settled?'Paid once. Try a second payment, then advance the clock and refund the remainder.':a.votes<2?'Collect two different reviewer votes. Try paying early to see the rejection.':'Two approvals recorded. Pay NGO '+n+'.'
+ el('clock').textContent=s.closed?'Closed · unused funds refundable':'Open · advance time to simulate expiry'
+ el('desk').innerHTML='<div class="panel"><h2>Issuer & voucher holder</h2><p>'+(s.issued?'V07 issued':'Waiting for issuance')+'</p>'+buttons(['Issue V07','Allow A','Allow B'])+'</div>'+s.partners.map((p,i)=>{
+ const k=i?'B':'A'
+ return '<div class="panel"><h2>NGO '+k+'</h2><p>'+(p.won?'Claim accepted':p.allowed?'Authorized':'No active consent')+' · '+(p.sealed?'Sealed':'Unsealed')+' · '+p.votes+' votes'+(p.settled?' · Paid':'')+'</p>'+buttons(['Claim at '+k,'Seal '+k,...[1,2,3].map(j=>'Review '+k+' · R'+j),'Pay '+k])+'</div>'
+ }).join('')
+ el('log').innerHTML=s.log.map(x=>'<details class="'+(x.ok?'':'fail')+'"><summary>#'+x.block+' · '+x.action+' · <b>'+(x.ok?'Confirmed':'Reverted')+'</b></summary><code>Tx '+x.hash+'<br>From '+x.sender+'<br>Gas '+x.gas+'</code></details>').join('')
+}
+async function request(action){
+ document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ el('msg').textContent=''
+ try{
+ const r=await fetch(action?'/'+encodeURIComponent(action):'/state',action?{method:'POST',headers:{'X-AidLock':'local'}}:{})
+ const s=await r.json();if(!r.ok)throw Error(s.error||'Request failed')
+ render(s)
+ if(action&&s.log[0].ok===false&&action!=='Advance 1h')el('msg').textContent=action+' reverted. No funds moved.'
+ }catch(e){el('msg').textContent=e.message}
+ finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+document.onclick=e=>{if(e.target.tagName==='BUTTON')request(e.target.textContent)}
+request()
+</script></html>
