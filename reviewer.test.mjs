@@ -17,3 +17,21 @@ test('Settled claim remains paid even if viewer changes the file',()=>{
  assert.equal(result.verdict,'Paid')
  assert.equal(result.checks[2][1],false)
 })
+
+test('Sample preview reflects the hashed bytes and disappears for private files', async () => {
+  const source = readFileSync('ui/app.js','utf8')
+  const preview = {}
+  const context = {document:{getElementById:()=>preview},crypto,TextEncoder}
+  vm.runInNewContext(source.slice(0,source.indexOf('const colors'))+
+    'let fileName, digest, state;'+source.slice(source.indexOf('async function select('),source.indexOf('async function run(')),context)
+  for (const kits of [1,2]) {
+    await context.selectSample(kits===2)
+    assert.equal(preview.hidden,false)
+    assert.equal(preview.textContent,'Flood relief · Voucher V07 · '+kits+(kits===1?' kit':' kits'))
+    const bytes = new TextEncoder().encode('AidLock | Flood relief | V07 | kits='+kits)
+    assert.equal(vm.runInNewContext('digest',context),'0x'+Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex'))
+  }
+  await context.select(new Uint8Array([1]),'private.txt')
+  assert.equal(preview.hidden,true)
+  assert.equal(preview.textContent,'')
+})

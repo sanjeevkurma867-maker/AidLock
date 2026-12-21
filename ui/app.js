@@ -290,7 +290,7 @@ function lock(flag) {
       (b.dataset.op === "Advance 1h" && state?.closed);
   });
 }
-async function select(bytes, name) {
+async function select(bytes, name, preview = "") {
   digest =
     "0x" +
     Array.from(
@@ -298,10 +298,22 @@ async function select(bytes, name) {
       (x) => x.toString(16).padStart(2, "0"),
     ).join("");
   fileName = name;
+  el("receipt-preview").textContent = preview;
+  el("receipt-preview").hidden = !preview;
   if (state) render(state);
 }
-const original = () =>
-  select(new TextEncoder().encode(sample), "Sample receipt · 1 kit");
+function selectSample(altered) {
+  const source = altered ? sample.replace("kits=1", "kits=2") : sample;
+  const [, programme, voucher, count] = source.split(" | ");
+  const kits = count.split("=")[1];
+  const quantity = kits + (kits === "1" ? " kit" : " kits");
+  return select(
+    new TextEncoder().encode(source),
+    (altered ? "Altered sample" : "Sample receipt") + " · " + quantity,
+    programme + " · Voucher " + voucher + " · " + quantity,
+  );
+}
+const original = () => selectSample(false);
 async function run(fn) {
   if (busy) return;
   lock(true);
@@ -472,11 +484,7 @@ document.onclick = (e) => {
       return;
     }
     if (b.id === "sample") return original();
-    if (b.id === "edit")
-      return select(
-        new TextEncoder().encode(sample.replace("kits=1", "kits=2")),
-        "Altered sample · 2 kits",
-      );
+    if (b.id === "edit") return selectSample(true);
     if (b.id === "reset") {
       if (
         !(await ask(

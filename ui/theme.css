@@ -717,3 +717,14 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
 .wallet-panel p{margin:6px 0 0}
 #roster:not(:empty){margin-top:12px}
 #roster .tag{font-family:ui-monospace,monospace}
+
+#receipt-preview {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #f3f6fe;
+  border-left: 3px solid var(--blue);
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

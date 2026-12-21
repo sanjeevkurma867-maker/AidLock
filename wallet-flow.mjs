@@ -29,6 +29,13 @@ try {
       }
     });
   });
+  if (process.argv.includes("--with-smoke")) {
+    const smoke = spawn(process.execPath, ["smoke.mjs"], {
+      env: { ...process.env, PORT: String(port) },
+      stdio: "inherit",
+    });
+    assert.equal((await once(smoke, "exit"))[0], 0, "Dashboard smoke test failed");
+  }
   let state = await (await fetch(origin + "/state")).json();
   const rpc = async (method) =>
     (

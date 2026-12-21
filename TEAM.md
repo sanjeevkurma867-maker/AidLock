@@ -1,33 +1,26 @@
-# AidLock · first parallel session
+# AidLock solo rehearsal
 
-Use VS Code. Open the aidlock folder containing package.json. The project uses plain JavaScript, HTML, CSS and Solidity. No React migration is needed.
+One developer can run the full local demo. Three browser tabs represent different reviewer addresses. They do not establish that three independent people approved a real delivery.
 
-## Git workflow
+## Before recording
 
-Use a separate clone on each computer. Open the cloned folder in VS Code. Choose your branch in the bottom-left status bar or use the terminal.
+1. Open the repository in VS Code. With Node 24 installed, run `npm ci --ignore-scripts` on a fresh checkout.
+2. Run `npm run verify`. It builds the page, runs the automated tests and checks both dashboard modes on an isolated server. A successful run finishes with a wallet flow PASS.
+3. Run `npm run dev`. Open http://127.0.0.1:4398 in three tabs and follow the README wallet demo. Register one temporary wallet per tab before issuing V07. Keep all three tabs open.
 
-- Chinni works on `chinni/frontend` and owns ui/shell.html, ui/theme.css and ui/app.js.
-- Sanju works on `sanju/contract-tests` and owns chain.test.mjs and contracts/AidLock.sol.
-- Coordinate changes to shared files such as package.json and server.mjs before editing.
+## Five-minute pitch rehearsal
 
-Once the remote is connected, start each session on your own branch with a clean working tree. Run `git fetch origin`, `git pull --ff-only` and `git merge origin/main`. If a conflict appears, review the differences together before committing or use `git merge --abort` to cancel that merge.
+| Time | On screen | Point to explain |
+| --- | --- | --- |
+| 0:00–0:35 | Show V07 and the balance | Two NGOs can accept one voucher. Which one gets paid? |
+| 0:35–1:30 | Authorize both, claim at B and retry at A | The second claim fails. Only 10 of 100 test wei are reserved. |
+| 1:30–2:20 | Seal the one-kit sample. Select the two-kit version. | The digest changes and review stops. Matching bytes alone cannot prove delivery. |
+| 2:20–3:30 | Restore the original. Sign in two registered tabs. | Show that one vote leaves payment locked. The contract counts distinct addresses. |
+| 3:30–4:30 | Pay B, inspect Activity, advance time and refund | Trace 10 paid and 90 returned. Show the transaction hashes and reconciliation. |
+| 4:30–5:00 | Show the contract and verification command | Explain local Ganache, who controls enrollment, and the limits of this demo. |
 
-Run `npm run build` and `npm test`. Stage only your files in VS Code, inspect `git diff --cached`, commit with a description of the change, then `git push`. Open a pull request into main and ask the teammate to review. Keep local credentials, recordings and dependencies out of Git. The generated page is ignored and rebuilt on startup.
+Use fictional evidence. Keep recordings, keys and dependencies out of Git. Check both phone and laptop layouts before recording. Confirm organizer rules before publishing. Keep the local server on loopback.
 
-## Chinni · 2–3 hours · frontend and demo
+## Optional second contributor
 
-1. On a fresh copy use Node 24. From the integrated terminal run `npm ci --ignore-scripts`, then `npm run build`, `npm test` and `npm run dev`. Open http://127.0.0.1:4398/ on your own machine. Your round is independent of Sanju’s.
-2. Own the Evidence screen. Add a visible, readable sample receipt preview for both sample buttons, with the kit quantity and V07 taken from the same sample string that is hashed. Keep arbitrary user files private. Use textContent for file names and preview text. Edit ui/shell.html, ui/theme.css and ui/app.js. Run npm run build after edits and refresh. Never edit generated index.html directly.
-3. Check at 390px and laptop width. Test both NGOs, original and altered receipts, rejected early payout, and two approvals. Record any failure with steps and the block number. Check whether the mismatch is clear without colour.
-4. Record a 60–90 second draft of the claim and receipt sequence using fictional data. Keep both a clean run and the rejected duplicate. The final pitch will be around five minutes.
-5. Push the UI sources and include the test results in the pull request. Keep the draft recording separate. Do not share node_modules, keys or account secrets.
-
-## Sanju · 45–60 minutes · contract verification
-
-1. Read redeem, seal, approve and withdraw in contracts/AidLock.sol. Run `node --test chain.test.mjs` and explain why one reviewer cannot cast both votes.
-2. Add one local EVM regression test in chain.test.mjs. Give two vouchers to the holder, authorize A for both, redeem the first and seal A. Attempt the second redemption at A. Assert the transaction reverts, the second voucher stays unused, and balances are still [90,10,0,0]. Then authorize B for the second voucher and verify B can redeem it with [80,20,0,0]. This distinguishes batch sealing from a global freeze.
-3. Run npm test. Save the new test and prepare a 30-second explanation for judges. No Solidity edits unless the test exposes a real issue.
-
-## Together · 15 minutes
-
-Merge reviewed pull requests one at a time. Sync the remaining branch with origin/main before the second merge. Rebuild and run npm test. Walk through V07 and verify the ledger. Use one shared recording for the final pitch. Before public release confirm approved networks and AI usage with the organizers. The current local server controls every signer and must stay on loopback.
+Review the recording independently or reproduce the README from a clean checkout. Report steps and block numbers for any discrepancy. For code changes, branch from the latest integrated commit and agree on files before editing. Edit UI sources under ui/ and rebuild the generated page. Review the diff and run verification before merging.

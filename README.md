@@ -11,7 +11,7 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Duplicate claim protection | [Both transaction orders in a single block](race.mjs) |
 | Browser-signed approvals | [Three-tab review demo](signing/) and [signature checks](signing.test.mjs) |
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
-| Team workflow | [Branch ownership](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
+| Team workflow | [Solo rehearsal](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
 The current build uses local test accounts. The main dashboard supports disposable browser wallets for reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
 
@@ -22,7 +22,7 @@ The current build uses local test accounts. The main dashboard supports disposab
 From the directory containing package.json run:
 
     npm ci --ignore-scripts
-    npm test
+    npm run verify
     npm run dev
 
 Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
