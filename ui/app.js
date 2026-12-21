@@ -1,0 +1,454 @@
+const el = (id) => document.getElementById(id);
+const btn = (op, label = op, highlight = false) =>
+  '<button data-op="' +
+  op +
+  '" class="' +
+  (highlight ? "primary" : "") +
+  '">' +
+  label +
+  "</button>";
+const sample = "AidLock | Flood relief | V07 | kits=1";
+const colors = ["#3959db", "#efad42", "#119479", "#94a3be"];
+let state,
+  digest = "",
+  fileName = "",
+  busy = false,
+  stale = true,
+  view = "overview",
+  timer,
+  readTime = 0;
+const tag = (s, t = "") => '<span class="tag ' + t + '">' + s + "</span>";
+function notify(text, error = false) {
+  clearTimeout(timer);
+  el("msg").className = error ? "bad" : "";
+  el("msg").textContent = text;
+  timer = setTimeout(() => (el("msg").textContent = ""), 4800);
+}
+function activity() {
+  if (!state) return;
+  const q = el("search").value.trim().toLowerCase(),
+    filter = el("filter").value;
+  const list =
+    view === "activity"
+      ? state.log.filter(
+          (x) =>
+            (filter === "All outcomes" ||
+              filter === (x.ok ? "Confirmed" : "Reverted")) &&
+            [x.action, x.block, x.hash, x.sender]
+              .join(" ")
+              .toLowerCase()
+              .includes(q),
+        )
+      : state.log.slice(0, 5);
+  const open = new Set(
+    [...el("log").querySelectorAll("details[open]")].map((d) => d.dataset.hash),
+  );
+  el("log").innerHTML =
+    list
+      .map((x) => {
+        const icon = x.ok
+          ? x.action.startsWith("Pay")
+            ? "↗"
+            : x.action.startsWith("Claim")
+              ? "↓"
+              : "✓"
+          : "×";
+        return (
+          '<details data-hash="' +
+          x.hash +
+          '" ' +
+          (open.has(x.hash) ? "open" : "") +
+          '><summary><span class="symbol ' +
+          (x.ok ? "" : "bad") +
+          '">' +
+          icon +
+          '</span><span class="desc"><b>' +
+          x.action +
+          '</b><span class="muted">Block ' +
+          x.block +
+          " · " +
+          Number(x.gas).toLocaleString("en-US") +
+          " gas</span></span>" +
+          tag(x.ok ? "Confirmed" : "Reverted", x.ok ? "good" : "bad") +
+          "</summary><small>Transaction hash</small><code>" +
+          x.hash +
+          "</code><small>Sender</small><code>" +
+          x.sender +
+          "</code></details>"
+        );
+      })
+      .join("") || "<p>No transactions match these filters.</p>";
+}
+function route() {
+  view = ["activity", "evidence"].includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "overview";
+  document.body.classList.remove("overview", "activity", "evidence");
+  document.body.classList.add(view);
+  document
+    .querySelectorAll("nav a")
+    .forEach((a) =>
+      a.hash === "#" + view
+        ? a.setAttribute("aria-current", "page")
+        : a.removeAttribute("aria-current"),
+    );
+  activity();
+  window.scrollTo(0, 0);
+}
+window.onhashchange = route;
+el("search").oninput = el("filter").onchange = activity;
+function render(s) {
+  state = s;
+  const { audit: a, partners: p } = s;
+  el("address").textContent = s.contract;
+  el("network").textContent = "Local EVM · Block " + a.block;
+  el("held").textContent = a.held;
+  let sum = 0;
+  el("ring").style.background =
+    "conic-gradient(" +
+    s.balances
+      .map(
+        (x, i) =>
+          colors[i] + " " + sum + "% " + (sum += (100 * x) / a.deposit) + "%",
+      )
+      .join(",") +
+    ")";
+  el("metrics").innerHTML = ["Available", "Reserved", "Paid", "Refunded"]
+    .map(
+      (k, i) =>
+        '<div><i style="--c:' +
+        colors[i] +
+        '"></i>' +
+        k +
+        '<div class="value">' +
+        s.balances[i] +
+        "</div></div>",
+    )
+    .join("");
+  el("proof").textContent = a.warnings.length
+    ? a.warnings.join(" · ")
+    : a.history.length +
+      " contract events checked. Event totals and escrow balance agree.";
+  const i = p.findIndex((x) => x.won),
+    w = p[i],
+    ngo = "AB"[i];
+  el("status").innerHTML = tag(
+    w
+      ? "Claimed by " + ngo
+      : s.closed
+        ? "Closed"
+        : s.issued
+          ? "Issued"
+          : "Awaiting issue",
+    w ? "good" : "",
+  );
+  el("guide").textContent = w
+    ? w.settled
+      ? "Payment complete. This voucher cannot be used again."
+      : w.sealed
+        ? "Receipt sealed. Two distinct reviewers must approve the payout."
+        : "One kit reserved. Seal the delivery receipt to begin review."
+    : s.closed
+      ? "The redemption window has closed."
+      : s.issued
+        ? "Authorize either partner for ten minutes. Only one can claim the kit."
+        : "Issue this voucher to let the holder authorize a partner.";
+  el("desk").innerHTML =
+    (!s.issued && !s.closed
+      ? "<p>" + btn("Issue V07", "Issue V07", true) + "</p>"
+      : "") +
+    p
+      .map((x, j) => {
+        const n = "AB"[j];
+        return (
+          '<div class="partner"><div class="flex"><span class="avatar">' +
+          n +
+          "</span><div><b>NGO " +
+          n +
+          '</b><div class="muted">' +
+          (x.won
+            ? "1 kit claimed"
+            : s.closed
+              ? "Closed"
+              : w
+                ? "Voucher used"
+                : x.allowed
+                  ? "Authorized"
+                  : "No consent") +
+          '</div></div></div><div class="buttons">' +
+          (s.issued && !w && !s.closed
+            ? btn("Allow " + n, x.allowed ? "Renew" : "Allow")
+            : "") +
+          (s.issued && !s.closed && x.allowed
+            ? btn("Claim at " + n, w ? "Test duplicate" : "Claim kit", !w)
+            : "") +
+          "</div></div>"
+        );
+      })
+      .join("");
+  const matches = w?.sealed && digest === w.receipt;
+  const mismatch = w?.sealed && !matches;
+  el("match").className = mismatch ? "bad" : matches ? "good" : "muted";
+  el("match").textContent = !w
+    ? "Waiting for a claim."
+    : !w.sealed
+      ? "Check the selected file before sealing."
+      : matches
+        ? "✓ Exact match with the sealed receipt."
+        : "Receipt mismatch. Select the original file to resume review.";
+  el("name").textContent = fileName;
+  el("digest").textContent = digest;
+  el("sealed").innerHTML = w?.sealed
+    ? "<small>Sealed digest</small><code>" + w.receipt + "</code>"
+    : "";
+  el("review").innerHTML = !w
+    ? ""
+    : !w.sealed
+      ? btn("Seal " + ngo, "Seal for NGO " + ngo, true)
+      : "<b>" +
+        w.votes +
+        ' of 3 approved · 2 required</b><div class="buttons">' +
+        (w.settled
+          ? "Paid once"
+          : matches
+            ? w.reviewers
+                .map((v, j) =>
+                  v
+                    ? tag("R" + (j + 1) + " ✓", "good")
+                    : btn(
+                        "Review " + ngo + " · R" + (j + 1),
+                        "Approve R" + (j + 1),
+                      ),
+                )
+                .join("")
+            : "Review paused") +
+        "</div>" +
+        (mismatch && !w.settled
+          ? ""
+          : btn(
+              "Pay " + ngo,
+              w.settled
+                ? "Test repeat payout"
+                : w.votes >= 2
+                  ? "Pay NGO " + ngo
+                  : "Test early payout",
+              w.votes >= 2 && !w.settled,
+            ));
+  el("round").innerHTML = tag(
+    s.closed ? "Closed" : "Open",
+    s.closed ? "" : "good",
+  );
+  el("clock").textContent = s.closed
+    ? s.balances[0]
+      ? "Unreserved funds are ready to refund."
+      : "No funds available for refund."
+    : "Advance the local clock to close claims and test the sponsor refund.";
+  activity();
+  lock(busy);
+}
+function lock(flag) {
+  busy = flag;
+  document.querySelectorAll("button,input").forEach((b) => {
+    if (b.closest("dialog") || b.id === "search") return;
+    b.disabled =
+      flag ||
+      ((stale || !state) && !!b.dataset.op) ||
+      (!state && b.id === "reset") ||
+      (b.dataset.op === "Refund" && (!state?.closed || !state.balances[0])) ||
+      (b.dataset.op === "Advance 1h" && state?.closed);
+  });
+}
+async function select(bytes, name) {
+  digest =
+    "0x" +
+    Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (x) => x.toString(16).padStart(2, "0"),
+    ).join("");
+  fileName = name;
+  if (state) render(state);
+}
+const original = () =>
+  select(new TextEncoder().encode(sample), "Sample receipt · 1 kit");
+async function run(fn) {
+  if (busy) return;
+  lock(true);
+  try {
+    await fn();
+  } catch (e) {
+    notify(e.message, true);
+  } finally {
+    lock(false);
+  }
+}
+function warn(message) {
+  stale = true;
+  document.body.classList.add("offline");
+  el("warning").textContent = message;
+  el("warning").hidden = false;
+  el("network").textContent = "Stale data";
+  lock(busy);
+}
+async function snapshot(op) {
+  const r = await fetch(op ? "/" + encodeURIComponent(op) : "/state", {
+    method: op ? "POST" : "GET",
+    cache: "no-store",
+    signal: AbortSignal.timeout(9000),
+    headers: op ? { "X-AidLock": "local", "X-Receipt": digest } : {},
+  });
+  if (!r.ok) throw Error("Could not verify campaign state.");
+  return r.json();
+}
+async function request(op, background = false) {
+  try {
+    if (op) {
+      const before = await snapshot();
+      if (
+        before.contract !== state?.contract ||
+        before.audit.block !== state.audit.block ||
+        before.closed !== state.closed ||
+        JSON.stringify(before.partners) !== JSON.stringify(state.partners) ||
+        before.audit.warnings.length > 0
+      ) {
+        render(before);
+        if (before.audit.warnings.length)
+          warn("Ledger check failed. Review audit.");
+        notify("Campaign updated elsewhere. Review before retrying.", true);
+        return;
+      }
+    }
+    const s = await snapshot(op);
+    const changed =
+      stale ||
+      s.contract !== state?.contract ||
+      s.audit.block !== state.audit.block ||
+      JSON.stringify(s.partners) !== JSON.stringify(state.partners) ||
+      s.closed !== state.closed;
+    stale = false;
+    readTime = Date.now();
+    el("warning").hidden = true;
+    document.body.classList.remove("offline");
+    if (changed || !background) render(s);
+    el("sync").textContent = "Last checked " + new Date().toLocaleTimeString();
+    if (s.audit.warnings.length)
+      warn("Ledger check failed. Review the audit before continuing.");
+    if (op) {
+      const failed = op !== "Advance 1h" && !s.log[0].ok;
+      const reason =
+        op.startsWith("Claim") && s.partners.some((x) => x.won)
+          ? "Voucher already used."
+          : op.startsWith("Pay")
+            ? s.partners.some((x) => x.settled)
+              ? "Already paid."
+              : "Two approvals required."
+            : "Check permissions and campaign status.";
+      notify(
+        failed
+          ? op + " reverted. " + reason + " No funds moved."
+          : op + " confirmed.",
+        failed,
+      );
+    }
+  } catch (e) {
+    warn(
+      op
+        ? "Outcome unknown. Refresh and check history before retrying."
+        : "Connection interrupted. Balances may be stale. Refresh to reconnect.",
+    );
+    if (!background) throw e;
+  }
+}
+function ask(title, body) {
+  const d = el("confirm");
+  el("question").textContent = title;
+  el("consequence").textContent = body;
+  d.returnValue = "cancel";
+  return new Promise((resolve) => {
+    d.onclose = () => resolve(d.returnValue === "yes");
+    d.showModal();
+  });
+}
+el("file").onchange = (e) =>
+  run(async () => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.size || f.size > 10485760)
+      throw Error(
+        "Choose a nonempty file up to 10 MB. Previous selection retained.",
+      );
+    await select(await f.arrayBuffer(), f.name);
+  });
+document.onclick = (e) => {
+  const link = e.target.closest("a");
+  if (link && link.hash === location.hash) {
+    e.preventDefault();
+    window.scrollTo(0, 0);
+    return;
+  }
+  const b = e.target.closest("button");
+  if (!b || b.closest("dialog")) return;
+  run(async () => {
+    if (b.id === "export") {
+      await request();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(state, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      a.download = "AidLock-block-" + state.audit.block + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      return;
+    }
+    if (b.id === "sample") return original();
+    if (b.id === "edit")
+      return select(
+        new TextEncoder().encode(sample.replace("kits=1", "kits=2")),
+        "Altered sample · 2 kits",
+      );
+    if (b.id === "reset") {
+      if (
+        !(await ask(
+          "Start a new round?",
+          "This discards the local chain and its history. Export the audit first if you need a copy.",
+        ))
+      )
+        return;
+      await original();
+      return request("New round");
+    }
+    const op = b.dataset.op;
+    if (
+      op?.startsWith("Seal ") &&
+      !(await ask(
+        "Seal this receipt?",
+        fileName +
+          " will be locked to this batch. The digest cannot be replaced.",
+      ))
+    )
+      return;
+    if (
+      op === "Advance 1h" &&
+      !(await ask(
+        "Close the redemption window?",
+        "Advancing the test clock ends claims for both NGOs. Existing batches can still settle.",
+      ))
+    )
+      return;
+    if (op) notify("Waiting for the local chain…");
+    await request(op);
+  });
+};
+function poll() {
+  if (busy || document.hidden || Date.now() - readTime < 5000) return;
+  run(() => request(null, true));
+}
+setInterval(poll, 15000);
+document.addEventListener("visibilitychange", poll);
+route();
+run(async () => {
+  await original();
+  await request();
+});

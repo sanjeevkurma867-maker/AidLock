@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AidLock · Food kit distribution</title>
+  <style>
+    /*CSS*/
+  </style>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="reload" viewBox="0 0 24 24">
+        <path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6" />
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M12 17V4M6 10l6-6 6 6M3 16v5h18v-5" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap flex">
+        <a class="brand" href="#overview"
+          ><svg width="33" height="36" viewBox="0 0 32 36" aria-hidden="true">
+            <path fill="#3857db" d="M16 0 31 6V20L16 36 1 20V6Z" />
+            <path d="M6 19 16 8l10 11-4 4-6-7-6 7Z" fill="white" />
+            <path fill="#a5efce" d="m12 25 4-5 4 5-4 4Z" /></svg
+          >AidLock</a
+        >
+        <nav aria-label="Campaign views">
+          <a href="#overview">Overview</a><a href="#evidence">Evidence</a
+          ><a href="#activity">Activity</a>
+        </nav>
+        <div class="network">
+          <i></i><span id="network">Connecting</span
+          ><button
+            id="refresh"
+            title="Refresh balances"
+            aria-label="Refresh balances"
+          >
+            <svg class="ico"><use href="#reload" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="flex heading">
+        <div>
+          <div class="eyebrow">Flood relief <span>/</span> Campaign 01</div>
+          <h1>Food kit distribution</h1>
+        </div>
+        <div class="buttons">
+          <button id="reset">New round</button
+          ><button id="export" class="dark">
+            <svg class="ico"><use href="#download" /></svg>Export audit
+          </button>
+        </div>
+      </div>
+      <div id="warning" role="alert" hidden></div>
+      <div id="msg" role="status"></div>
+      <section class="balance" id="balance" aria-label="Campaign balances">
+        <div class="total">
+          <div id="ring">
+            <svg class="ico"><use href="#check" /></svg>
+          </div>
+          <div>
+            In escrow
+            <div class="value">
+              <span id="held">—</span> <small>test wei</small>
+            </div>
+          </div>
+        </div>
+        <div id="metrics"></div>
+      </section>
+      <div id="layout">
+        <div id="left">
+          <section id="voucher">
+            <div class="flex">
+              <h2>Voucher desk</h2>
+              <span id="status"></span>
+            </div>
+            <div class="ticket">
+              <svg class="art" viewBox="0 0 186 130" aria-hidden="true">
+                <defs>
+                  <g id="kit">
+                    <path fill="#a9bffe" d="M0 15 27 0l27 15-27 16Z" />
+                    <path fill="#eef3ff" d="M0 15v32l27 16V31Z" />
+                    <path fill="#7694fa" d="M54 15v32L27 63V31Z" />
+                    <path fill="#284bba" d="m10 9 7-4 27 16v11l-7 4V25Z" />
+                    <path
+                      fill="#3353c9"
+                      d="m11 32 5 3v5l5 3v5l-5-3v5l-5-3v-5l-5-3v-5l5 3Z"
+                    />
+                  </g>
+                </defs>
+                <g stroke="#b6cfff" fill="none" opacity=".26">
+                  <circle cx="94" cy="66" r="63" />
+                  <circle cx="94" cy="66" r="84" />
+                  <path d="m0 97 178-90M0 127l186-94M12 0l174 94M0 23l186 99" />
+                </g>
+                <path fill="#203fb1" d="m22 89 74-31 73 35-73 36Z" />
+                <use href="#kit" x="38" y="42" />
+                <use href="#kit" x="95" y="42" />
+                <use href="#kit" x="66" y="59" />
+                <use href="#kit" x="66" y="10" />
+              </svg>
+              <div class="ticketname">
+                <small>Relief voucher</small><b>Food kit</b>1 kit &nbsp; /
+                &nbsp; 10 test wei
+              </div>
+              <div class="stub">
+                <b>V07</b>
+                <div class="barcode"></div>
+              </div>
+            </div>
+            <p id="guide">Reading the campaign…</p>
+            <div id="desk"></div>
+          </section>
+          <section id="evidence-panel">
+            <div class="flex">
+              <h2>Receipt verification</h2>
+              <span class="muted">SHA-256</span>
+            </div>
+            <p>
+              Compare a receipt with the sealed record. The file stays in this
+              browser.
+            </p>
+            <div class="buttons">
+              <label class="file"
+                ><svg class="ico"><use href="#upload" /></svg>Choose file<input
+                  type="file"
+                  id="file" /></label
+              ><button id="sample">Sample receipt</button
+              ><button id="edit">Altered sample</button>
+            </div>
+            <div id="match" aria-live="polite"></div>
+            <details id="hash">
+              <summary id="name">Receipt details</summary>
+              <small>Selected digest</small><code id="digest"></code>
+              <div id="sealed"></div>
+            </details>
+            <div id="review"></div>
+          </section>
+        </div>
+        <div id="right">
+          <section id="activity-panel">
+            <div class="flex">
+              <h2>Transaction history</h2>
+              <a id="see" href="#activity">View all →</a>
+            </div>
+            <div id="filters" class="buttons">
+              <input
+                id="search"
+                type="search"
+                placeholder="Search history"
+                aria-label="Search transactions"
+              /><select id="filter" aria-label="Transaction outcome">
+                <option>All outcomes</option>
+                <option>Confirmed</option>
+                <option>Reverted</option>
+              </select>
+            </div>
+            <div id="log"></div>
+          </section>
+          <section id="settlement">
+            <div class="flex">
+              <h2>Settlement</h2>
+              <span id="round"></span>
+            </div>
+            <p id="clock"></p>
+            <div class="buttons">
+              <button data-op="Advance 1h">Advance 1h</button
+              ><button data-op="Refund">Refund sponsor</button>
+            </div>
+          </section>
+          <section id="audit">
+            <h2>Ledger check</h2>
+            <p id="proof"></p>
+            <small>Local contract</small><code id="address"></code>
+          </section>
+        </div>
+      </div>
+      <footer class="flex">
+        <span>Local demonstration · One server controls all test accounts</span
+        ><span id="sync"></span>
+      </footer>
+    </main>
+    <dialog id="confirm">
+      <h2 id="question"></h2>
+      <p id="consequence"></p>
+      <form method="dialog" class="buttons">
+        <button value="cancel" autofocus>Cancel</button
+        ><button value="yes" class="primary">Confirm</button>
+      </form>
+    </dialog>
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>

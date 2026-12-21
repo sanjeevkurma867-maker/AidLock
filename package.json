@@ -1,1 +1,1 @@
-{"name":"aidlock","private":true,"type":"module","scripts":{"test":"node --test","dev":"node server.mjs"},"dependencies":{"ethers":"6.15.0","ganache":"7.9.2","solc":"0.8.30"}}
+{"name":"aidlock","private":true,"type":"module","scripts":{"test":"node --test","dev":"node server.mjs","build":"node ui/build.mjs"},"dependencies":{"ethers":"6.15.0","ganache":"7.9.2","solc":"0.8.30"}}

@@ -34,3 +34,11 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 Export audit downloads a JSON snapshot. Compare audit.totals with balances (available, reserved, paid, refunded in test wei). The server replays the contract events, compares them with contract storage, and checks the escrow balance on the same node. This is a consistency check. The server is still trusted. Reverted transactions appear in log but emit no accepted events. The downloaded file is unsigned.
 
 Reviewers should actually inspect the document before approving. The contract checks that a supplied digest matches the sealed value. A person can copy a public digest without opening the original file. No document authenticity or proof of delivery is implied.
+
+## Frontend
+
+Edit ui/shell.html, ui/theme.css and ui/app.js, then run `npm run build` and refresh. The server reads the assembled index.html on each page load. Activity supports filtering outcomes and searching by hash, action, sender or block. The decorative voucher stripes do not encode a credential.
+
+The browser checks state periodically while visible and before submitting a write. These checks reduce stale actions but do not replace contract validation. The local chain clock updates on mined blocks. Consent or expiry may change at the next transaction. If a response times out, refresh and inspect Activity before retrying.
+
+For an isolated HTTP check without losing the open campaign run `PORT=4488 npm run dev` and in another terminal `PORT=4488 node smoke.mjs`. The smoke script resets the specified server.

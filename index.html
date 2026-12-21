@@ -1,90 +1,1368 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AidLock • Relief console</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#183337;font:15px/1.5 system-ui}main,header{max-width:1190px;margin:auto;padding:0 4%}nav{background:white;border-bottom:1px solid #dce4df}header,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-block:16px}strong{font-size:23px;letter-spacing:-1px}.brand{display:flex;align-items:center;gap:10px}.brand svg{color:#077664}small,.label{font:600 11px/1.6 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;color:#547073}.label{background:#e1f2e9;color:#076556;padding:6px 10px;border-radius:6px}h1{font:clamp(32px,4.5vw,50px)/1.12 Georgia;letter-spacing:-1px;margin:12px 0}p{margin:6px 0 14px;color:#526a6a}button,.file{display:inline-block;border:1px solid #cbdad6;background:white;color:#12594d;padding:10px 13px;border-radius:9px;font:600 14px system-ui;cursor:pointer}button:hover,.file:hover,.primary{background:#00735d;color:white;border-color:#00735d}button:disabled,.busy .file{opacity:.55;cursor:wait;pointer-events:none}.hero{margin:32px 0 22px}.hero p{margin:0}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.metrics b{display:block;font:500 34px system-ui;color:white;font-variant-numeric:tabular-nums}.dark{background:#103638;color:#b8d4cf;padding:22px 26px;border-radius:18px}.dark small{color:#cef6e1}.bar{display:flex;margin:17px 0;height:7px;border-radius:6px;overflow:hidden}.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin:18px 0}.grid>div{min-width:0}section{border-radius:16px;background:white;border:1px solid #dce4df;padding:21px;margin-bottom:16px}h2{margin:0;font-size:18px;letter-spacing:-.35px}.controls{display:flex;flex-wrap:wrap;gap:7px}.line{padding-top:14px;margin-top:14px;border-top:1px solid #e6ebe9}code{overflow-wrap:anywhere;font-size:12px}summary{cursor:pointer;padding:11px 0;font-size:14px;border-top:1px solid #e0e8e3}details{overflow-wrap:anywhere}details b,.ok{color:#00745d}.bad,.bad b{color:#a63821}.note{padding:12px 14px;border-radius:8px;background:#e8f5ef;margin:12px 0;font-size:14px}.bad.note{background:#ffebe3}#log{max-height:400px;overflow:auto}#msg:not(:empty){margin-top:14px;font-weight:600}#file{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:2px solid #069c85}footer{padding-bottom:26px;color:#55716c;font-size:13px}.dot{display:inline-block;height:9px;width:9px;border-radius:50%;margin-right:7px}.muted{color:#526a6a;font-size:13px}#name{overflow-wrap:anywhere}button:focus-visible{outline:3px solid #dd924e} @media(max-width:780px){.grid{display:block}.metrics{grid-template-columns:1fr 1fr}.hero{margin:20px 0}header small{display:none}section{padding:16px}.dark{padding:18px}.row{gap:8px}}
-</style>
-<nav><header><div class="brand"><svg width="30" height="34" viewBox="0 0 30 34" fill="none"><path d="M15 2 28 7V16Q28 26 15 32Q2 26 2 16V7Z" fill="currentColor"/><path d="M9 16L13 20L21 12" stroke="white" stroke-width="3"/></svg><strong>AidLock</strong><small> / Relief console</small></div><div class="controls"><button id="export">Export audit</button><button id="reset">New round</button></div></header></nav>
-<main><div class="hero row"><div><small>Campaign 01 &nbsp; / &nbsp; Flood relief</small><h1>Food kit distribution</h1><p>Voucher V07 · 2 partner NGOs · 10 test wei per kit</p></div><span class="label" id="network">Local EVM</span></div>
-<div class="dark"><div class="metrics" id="funds"></div><div class="bar" id="bar"></div><div class="row"><span id="proof"></span><small id="held"></small></div></div>
-<div id="msg" role="status"></div>
-<div class="grid"><div><section><div class="row"><h2>Voucher desk</h2><span class="label" id="status"></span></div><p id="guide">Reading contract…</p><div id="desk"></div></section>
-<section><h2>Evidence review</h2><p>Select a receipt to seal or compare. Only its SHA-256 digest leaves the browser.</p>
-<div class="controls"><label class="file">Choose file<input type="file" id="file"></label><button id="sample">Sample receipt</button><button id="edit">Altered sample</button></div>
-<div class="note" id="match" aria-live="polite"></div><div id="name" class="muted"></div><code id="digest"></code><div id="review"></div></section></div>
-<div><section><div class="row"><h2>Transaction history</h2><button id="refresh">Refresh</button></div><p class="muted">Expand a transaction for its hash, sender and gas.</p><div id="log"></div></section>
-<section><h2>Campaign settlement</h2><p id="clock"></p><div class="controls"><button data-op="Advance 1h">Advance 1h</button><button data-op="Refund">Refund sponsor</button></div><div class="line"><small>Local contract</small><code id="address"></code></div></section></div></div>
-<footer>Local test accounts only. The server controls all roles. Refresh to read the latest state. Receipt matching confirms unchanged bytes, not physical delivery. Starting a new round clears local history.</footer></main>
-<script>
-const el=id=>document.getElementById(id)
-const btn=(op,label=op,highlight=false)=>'<button data-op="'+op+'" class="'+(highlight?'primary':'')+'">'+label+'</button>'
-let state,digest='',fileName='',busy=false
-const sample='AidLock | Flood relief | V07 | kits=1'
-const colors=['#86e5bf','#ffcb79','#87c8ff','#d7beff']
-function render(s){
- state=s
- const {audit:a,partners:p}=s
- el('address').textContent=s.contract
- el('network').textContent='Local EVM · Block '+a.block
- el('funds').innerHTML=['Available','Reserved','Paid','Refunded'].map((k,i)=>'<div><span class="dot" style="background:'+colors[i]+'"></span>'+k+'<b>'+s.balances[i]+'</b></div>').join('')
- el('bar').innerHTML=s.balances.map((x,i)=>'<div style="width:'+100*x/a.deposit+'%;background:'+colors[i]+'"></div>').join('')
- el('proof').textContent=a.warnings.length?a.warnings.join(' · '):'✓ Event totals match contract balances'
- el('held').textContent=a.held+' / '+a.deposit+' wei in escrow'
- const i=p.findIndex(x=>x.won),w=p[i],ngo='AB'[i]
- el('status').textContent=w?'Claimed by '+ngo:s.closed?'Closed':s.issued?'Issued':'Awaiting issue'
- el('guide').textContent=w?'Try the second NGO to test duplicate prevention. Review the winning claim below.':s.closed?'The redemption window has closed.':s.issued?'Allow both partners, then claim at either one. Consent lasts 10 minutes.':'Issue V07 to the test holder to begin.'
- el('desk').innerHTML=(!s.issued&&!s.closed?btn('Issue V07','Issue V07',true):'')+p.map((x,j)=>{
- const n='AB'[j]
- return '<div class="line"><div><b>NGO '+n+'</b><div class="muted">'+(x.won?'1 kit claimed':s.closed?'Closed':x.allowed?'Authorized':'No consent')+'</div></div><div class="controls">'+(s.issued&&!w&&!s.closed?btn('Allow '+n,x.allowed?'Renew':'Allow'): '')+(s.issued&&!s.closed?btn('Claim at '+n,x.won?'Retry claim':'Claim kit',!w&&x.allowed):'')+'</div></div>'
- }).join('')
- const matches=w?.sealed&&digest===w.receipt
- const mismatch=w?.sealed&&!matches
- el('match').className='note'+(mismatch?' bad':'')
- el('match').textContent=!w?'Claim a kit before sealing the receipt.':!w.sealed?'Ready to seal for NGO '+ngo+'. This cannot be undone.':matches?'✓ Exact match with the sealed receipt.':'Mismatch. Select the original file before approving.'
- el('name').textContent=fileName
- el('digest').textContent=digest
- el('review').innerHTML=!w?'':!w.sealed?'<div class="line">'+btn('Seal '+ngo,'Seal for NGO '+ngo,true)+'</div>':'<div class="line"><small>Sealed digest</small><code>'+w.receipt+'</code><b>'+w.votes+' of 3 approved · 2 required</b><div class="controls">'+(w.settled?'Paid once':matches?w.reviewers.map((v,j)=>v?'<span class="label">R'+(j+1)+' ✓</span>':btn('Review '+ngo+' · R'+(j+1),'Approve R'+(j+1))).join(''):'Review paused')+'</div>'+(mismatch&&!w.settled?'':btn('Pay '+ngo,w.settled?'Test repeat payout':w.votes>=2?'Pay NGO '+ngo:'Test early payout',w.votes>=2&&!w.settled))+'</div>'
- el('clock').textContent=s.closed?'Closed. Only unreserved funds can be refunded.':'Open. Advance the local clock to test expiry.'
- el('log').innerHTML=s.log.map(x=>'<details class="'+(x.ok?'':'bad')+'"><summary>#'+x.block+' · '+x.action+' · <b>'+(x.ok?'Confirmed':'Reverted')+'</b></summary><code>Tx '+x.hash+'<br>From '+x.sender+'<br>Gas '+x.gas+'</code></details>').join('')
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AidLock · Food kit distribution</title>
+  <style>
+    * {
+  box-sizing: border-box;
 }
-function lock(flag){busy=flag;document.body.classList.toggle('busy',flag);document.querySelectorAll('button,input').forEach(b=>b.disabled=flag)}
-async function select(bytes,name){
- digest='0x'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
- fileName=name
- if(state)render(state)
+[hidden] {
+  display: none !important;
 }
-const original=()=>select(new TextEncoder().encode(sample),'Sample receipt · 1 kit')
-async function run(fn){
- if(busy)return
- lock(true);el('msg').textContent=''
- try{await fn()}catch(e){el('msg').className='bad';el('msg').textContent=e.message}finally{lock(false)}
+:root {
+  --ink: #182442;
+  --blue: #304fc9;
+  --line: #e1e6ef;
+  --muted: #55647e;
+  --green: #116b53;
+  --red: #a0352e;
 }
-async function request(op){
- const r=await fetch(op?'/'+encodeURIComponent(op):'/state',op?{method:'POST',headers:{'X-AidLock':'local','X-Receipt':digest}}:{})
- const s=await r.json();if(!r.ok)throw Error(s.error||'Request failed')
- render(s)
- if(op){
- const failed=op!=='Advance 1h'&&!s.log[0].ok
- el('msg').className=failed?'bad':'ok'
- el('msg').textContent=op+(failed?' reverted. No funds moved.':' confirmed.')
- }
+body {
+  margin: 0;
+  background: #f4f6fa;
+  color: var(--ink);
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
 }
-el('file').onchange=e=>run(async()=>{
- const f=e.target.files[0];e.target.value=''
- if(!f)return
- if(!f.size||f.size>10485760)throw Error('Choose a nonempty file up to 10 MB. Previous selection retained.')
- await select(await f.arrayBuffer(),f.name)
-})
-document.onclick=e=>{
- const b=e.target.closest('button');if(!b)return
- run(async()=>{
- if(b.id==='export'){
- await request()
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='AidLock-block-'+state.audit.block+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return
- }
- if(b.id==='sample')return original()
- if(b.id==='edit')return select(new TextEncoder().encode(sample.replace('kits=1','kits=2')),'Altered sample · 2 kits')
- if(b.id==='reset'){if(!confirm('Discard this local round and its history?'))return;await original();return request('New round')}
- await request(b.dataset.op)
- })
+.wrap {
+  width: min(1140px, 92%);
+  margin: auto;
 }
-run(async()=>{await original();await request()})
-</script></html>
+.flex,
+.buttons,
+nav,
+.network,
+.brand,
+.total,
+.partner,
+summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.flex,
+.partner,
+summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.buttons {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+header .wrap {
+  min-height: 72px;
+  gap: 0;
+}
+a {
+  text-decoration: none;
+  color: var(--blue);
+  font-weight: 600;
+}
+.brand {
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  color: var(--ink);
+}
+nav {
+  gap: 28px;
+  margin-right: auto;
+  margin-left: clamp(30px, 6vw, 85px);
+}
+nav a {
+  padding: 25px 0 22px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+nav a[aria-current],
+nav a:hover {
+  color: var(--blue);
+  border-color: currentColor;
+}
+.network {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c, #159f76);
+}
+.network i {
+  box-shadow: 0 0 0 4px #e5f6ef;
+}
+.offline i,
+.offline #ring {
+  background: #d45434;
+}
+.heading {
+  margin: 34px 0 24px;
+  gap: 18px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(28px, 3.2vw, 38px);
+  line-height: 1.16;
+  letter-spacing: -1.45px;
+  margin-top: 8px;
+  font-weight: 680;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  font-weight: 670;
+}
+small,
+.eyebrow {
+  font:
+    600 11px/1.5 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+  color: var(--muted);
+}
+.eyebrow span {
+  margin: 0 6px;
+  color: #8592a8;
+}
+p {
+  color: var(--muted);
+  margin: 13px 0 17px;
+  line-height: 1.55;
+}
+button,
+.file,
+input,
+select {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 570;
+  padding: 10px 14px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #cfd6e3;
+  border-radius: 9px;
+  min-height: 40px;
+}
+button,
+.file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+button:hover,
+.file:hover {
+  background: #edf1fd;
+  border-color: #b5bfe0;
+}
+.dark {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.dark:hover {
+  background: #26385f;
+}
+.primary {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.primary:hover {
+  background: #1e39ac;
+}
+:focus-visible,
+.file:focus-within {
+  outline: 3px solid #7496ff;
+  outline-offset: 3px;
+}
+button:disabled,
+.file:has(:disabled) {
+  opacity: 0.56;
+  cursor: wait;
+}
+.ico {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#refresh {
+  border: none;
+  padding: 8px;
+  min-height: 36px;
+}
+section,
+dialog {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 3px 6px #19295704;
+  padding: 24px;
+  min-width: 0;
+}
+.balance {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  color: var(--muted);
+  gap: 24px;
+}
+.total {
+  width: 25%;
+  gap: 16px;
+  border-right: 1px solid var(--line);
+}
+#ring {
+  height: 64px;
+  width: 64px;
+  background: var(--line);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+#ring svg {
+  width: 49px;
+  height: 49px;
+  background: white;
+  color: var(--ink);
+  padding: 12px;
+  border-radius: 50%;
+}
+.value {
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -1px;
+}
+.value small {
+  text-transform: none;
+  letter-spacing: 0;
+  font: 500 13px system-ui;
+}
+#metrics {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+#metrics > div {
+  padding-left: 10%;
+}
+#metrics i {
+  margin-right: 8px;
+}
+#metrics .value {
+  font-size: 26px;
+  margin-top: 3px;
+}
+#layout {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: 20px;
+}
+#left,
+#right {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.ticket {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(106deg, #233fa6, #3c5edd 65%, #304cc2);
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  color: #ebefff;
+  overflow: hidden;
+  margin-top: 19px;
+}
+.ticketname {
+  padding: 20px 0 20px 22px;
+  font-size: 13px;
+}
+.ticket small {
+  color: #dce5ff;
+}
+.ticket b {
+  font-size: 27px;
+  letter-spacing: -0.8px;
+  display: block;
+  color: white;
+  margin: 3px 0;
+}
+.art {
+  position: absolute;
+  right: 20%;
+  height: 100%;
+  width: 39%;
+  z-index: -1;
+}
+.stub {
+  width: 21%;
+  border-left: 2px dashed #ffffff69;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  position: relative;
+  background: #12258024;
+}
+.stub:before,
+.stub:after {
+  content: "";
+  background: white;
+  position: absolute;
+  left: -10px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 100%;
+}
+.stub:after {
+  top: auto;
+  bottom: -9px;
+}
+.stub b {
+  font: 600 22px monospace;
+  letter-spacing: 1px;
+}
+.barcode {
+  width: 65%;
+  height: 22px;
+  margin: 6px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    white 0 2px,
+    transparent 2px 4px,
+    white 4px 5px,
+    transparent 5px 8px,
+    white 8px 12px,
+    transparent 12px 14px,
+    white 14px 15px,
+    transparent 15px 17px
+  );
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  font-weight: 580;
+  font-size: 12px;
+  padding: 4px 9px;
+  color: #4b5d7a;
+  background: #eef1f6;
+}
+.good {
+  background: #e2f6ee;
+  color: var(--green);
+}
+.bad {
+  background: #fff0ec;
+  color: var(--red);
+}
+.partner {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.partner:last-child {
+  padding-bottom: 0;
+}
+.avatar,
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 10px;
+  color: #334fbe;
+  background: #edf0ff;
+  font-weight: 680;
+}
+.partner:nth-last-child(1) .avatar {
+  background: #e2f5f0;
+  color: #12705d;
+}
+.muted,
+footer {
+  color: var(--muted);
+  font-size: 13px;
+}
+summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 14px 0;
+  flex-wrap: nowrap;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:after {
+  content: "›";
+  font-size: 21px;
+  color: #677691;
+}
+details[open] summary:after {
+  transform: rotate(90deg);
+}
+summary .desc {
+  flex: 1;
+}
+summary .desc b {
+  display: block;
+  font-weight: 600;
+}
+#log details,
+#hash,
+#review:not(:empty) {
+  border-top: 1px solid var(--line);
+}
+#log details:first-child {
+  margin-top: 12px;
+}
+#log details:last-child:not([open]) summary {
+  padding-bottom: 0;
+}
+.symbol {
+  border-radius: 50%;
+  font-size: 19px;
+}
+details[open] {
+  padding-bottom: 14px;
+}
+code {
+  display: block;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  color: #455678;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+#file {
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  opacity: 0;
+}
+#match,
+#warning {
+  padding: 12px;
+  margin: 16px 0;
+  border-radius: 8px;
+}
+#warning {
+  background: #ffebdb;
+  color: #873509;
+}
+#review:not(:empty) {
+  padding-top: 15px;
+}
+#review .buttons {
+  margin: 12px 0;
+}
+#name {
+  overflow-wrap: anywhere;
+  font-weight: 570;
+}
+#filters {
+  margin-top: 20px;
+}
+#search {
+  flex: 1;
+  min-width: 140px;
+}
+footer {
+  padding: 24px 0;
+}
+#msg:not(:empty) {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: max-content;
+  max-width: 90%;
+  padding: 14px 20px;
+  background: #152540;
+  color: white;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #1525402b;
+  pointer-events: none;
+}
+#msg.bad:not(:empty) {
+  background: #922f25;
+}
+dialog {
+  max-width: min(420px, 92vw);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #101b3c77;
+}
+body:not(.activity) #filters,
+.activity #see,
+.activity #left,
+.evidence #voucher,
+.evidence #activity-panel,
+.overview #evidence-panel .full {
+  display: none;
+}
+.activity #layout {
+  display: block;
+}
+.activity #right {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  align-items: start;
+}
+.activity #activity-panel {
+  grid-row: 1/4;
+}
+@media (max-width: 940px) {
+  .balance {
+    gap: 16px;
+  }
+  .total {
+    width: 28%;
+    gap: 10px;
+  }
+  #metrics > div {
+    padding: 0;
+  }
+  section {
+    padding: 18px;
+  }
+  #layout {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 14px;
+  }
+  .art {
+    width: 33%;
+  }
+  .ticketname {
+    padding-left: 14px;
+  }
+}
+@media (max-width: 800px) {
+  #layout,
+  .activity #right {
+    display: flex;
+    flex-direction: column;
+  }
+  .activity #right section {
+    width: 100%;
+  }
+  .balance {
+    display: block;
+  }
+  .total {
+    width: auto;
+    padding-bottom: 14px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #metrics {
+    margin-top: 14px;
+  }
+  #ring {
+    width: 54px;
+    height: 54px;
+  }
+  #ring svg {
+    width: 42px;
+    height: 42px;
+    padding: 9px;
+  }
+  .heading {
+    margin: 22px 0 16px;
+  }
+  .art {
+    width: 39%;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    gap: 24px;
+  }
+  nav a {
+    padding: 13px 0 10px;
+  }
+  header .wrap {
+    padding-top: 12px;
+  }
+  .network {
+    gap: 6px;
+  }
+  #left,
+  #right {
+    gap: 14px;
+  }
+  .balance {
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 520px) {
+  .wrap {
+    width: 93%;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 27px;
+  }
+  .network {
+    font-size: 12px;
+  }
+  .art {
+    width: 31%;
+  }
+  .ticketname {
+    font-size: 12px;
+  }
+  .ticketname small {
+    font-size: 10px;
+  }
+  .ticket b {
+    font-size: 22px;
+  }
+  #metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #metrics .value {
+    font-size: 22px;
+  }
+  .symbol {
+    display: none;
+  }
+  .partner .buttons {
+    gap: 5px;
+  }
+  .partner button {
+    padding: 9px;
+  }
+  .heading {
+    gap: 12px;
+  }
+  .tag {
+    font-size: 11px;
+  }
+  .buttons {
+    gap: 6px;
+  }
+  section {
+    padding: 15px;
+  }
+  .partner {
+    gap: 7px;
+  }
+  summary {
+    gap: 7px;
+  }
+  .avatar {
+    width: 29px;
+    height: 33px;
+  }
+  h2 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 380px) {
+  .art {
+    display: none;
+  }
+  .stub {
+    width: 28%;
+  }
+  .partner .avatar {
+    display: none;
+  }
+}
+
+.symbol.bad {
+  background: #fff0ec;
+  color: var(--red);
+}
+
+  </style>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="reload" viewBox="0 0 24 24">
+        <path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6" />
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M12 17V4M6 10l6-6 6 6M3 16v5h18v-5" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap flex">
+        <a class="brand" href="#overview"
+          ><svg width="33" height="36" viewBox="0 0 32 36" aria-hidden="true">
+            <path fill="#3857db" d="M16 0 31 6V20L16 36 1 20V6Z" />
+            <path d="M6 19 16 8l10 11-4 4-6-7-6 7Z" fill="white" />
+            <path fill="#a5efce" d="m12 25 4-5 4 5-4 4Z" /></svg
+          >AidLock</a
+        >
+        <nav aria-label="Campaign views">
+          <a href="#overview">Overview</a><a href="#evidence">Evidence</a
+          ><a href="#activity">Activity</a>
+        </nav>
+        <div class="network">
+          <i></i><span id="network">Connecting</span
+          ><button
+            id="refresh"
+            title="Refresh balances"
+            aria-label="Refresh balances"
+          >
+            <svg class="ico"><use href="#reload" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="flex heading">
+        <div>
+          <div class="eyebrow">Flood relief <span>/</span> Campaign 01</div>
+          <h1>Food kit distribution</h1>
+        </div>
+        <div class="buttons">
+          <button id="reset">New round</button
+          ><button id="export" class="dark">
+            <svg class="ico"><use href="#download" /></svg>Export audit
+          </button>
+        </div>
+      </div>
+      <div id="warning" role="alert" hidden></div>
+      <div id="msg" role="status"></div>
+      <section class="balance" id="balance" aria-label="Campaign balances">
+        <div class="total">
+          <div id="ring">
+            <svg class="ico"><use href="#check" /></svg>
+          </div>
+          <div>
+            In escrow
+            <div class="value">
+              <span id="held">—</span> <small>test wei</small>
+            </div>
+          </div>
+        </div>
+        <div id="metrics"></div>
+      </section>
+      <div id="layout">
+        <div id="left">
+          <section id="voucher">
+            <div class="flex">
+              <h2>Voucher desk</h2>
+              <span id="status"></span>
+            </div>
+            <div class="ticket">
+              <svg class="art" viewBox="0 0 186 130" aria-hidden="true">
+                <defs>
+                  <g id="kit">
+                    <path fill="#a9bffe" d="M0 15 27 0l27 15-27 16Z" />
+                    <path fill="#eef3ff" d="M0 15v32l27 16V31Z" />
+                    <path fill="#7694fa" d="M54 15v32L27 63V31Z" />
+                    <path fill="#284bba" d="m10 9 7-4 27 16v11l-7 4V25Z" />
+                    <path
+                      fill="#3353c9"
+                      d="m11 32 5 3v5l5 3v5l-5-3v5l-5-3v-5l-5-3v-5l5 3Z"
+                    />
+                  </g>
+                </defs>
+                <g stroke="#b6cfff" fill="none" opacity=".26">
+                  <circle cx="94" cy="66" r="63" />
+                  <circle cx="94" cy="66" r="84" />
+                  <path d="m0 97 178-90M0 127l186-94M12 0l174 94M0 23l186 99" />
+                </g>
+                <path fill="#203fb1" d="m22 89 74-31 73 35-73 36Z" />
+                <use href="#kit" x="38" y="42" />
+                <use href="#kit" x="95" y="42" />
+                <use href="#kit" x="66" y="59" />
+                <use href="#kit" x="66" y="10" />
+              </svg>
+              <div class="ticketname">
+                <small>Relief voucher</small><b>Food kit</b>1 kit &nbsp; /
+                &nbsp; 10 test wei
+              </div>
+              <div class="stub">
+                <b>V07</b>
+                <div class="barcode"></div>
+              </div>
+            </div>
+            <p id="guide">Reading the campaign…</p>
+            <div id="desk"></div>
+          </section>
+          <section id="evidence-panel">
+            <div class="flex">
+              <h2>Receipt verification</h2>
+              <span class="muted">SHA-256</span>
+            </div>
+            <p>
+              Compare a receipt with the sealed record. The file stays in this
+              browser.
+            </p>
+            <div class="buttons">
+              <label class="file"
+                ><svg class="ico"><use href="#upload" /></svg>Choose file<input
+                  type="file"
+                  id="file" /></label
+              ><button id="sample">Sample receipt</button
+              ><button id="edit">Altered sample</button>
+            </div>
+            <div id="match" aria-live="polite"></div>
+            <details id="hash">
+              <summary id="name">Receipt details</summary>
+              <small>Selected digest</small><code id="digest"></code>
+              <div id="sealed"></div>
+            </details>
+            <div id="review"></div>
+          </section>
+        </div>
+        <div id="right">
+          <section id="activity-panel">
+            <div class="flex">
+              <h2>Transaction history</h2>
+              <a id="see" href="#activity">View all →</a>
+            </div>
+            <div id="filters" class="buttons">
+              <input
+                id="search"
+                type="search"
+                placeholder="Search history"
+                aria-label="Search transactions"
+              /><select id="filter" aria-label="Transaction outcome">
+                <option>All outcomes</option>
+                <option>Confirmed</option>
+                <option>Reverted</option>
+              </select>
+            </div>
+            <div id="log"></div>
+          </section>
+          <section id="settlement">
+            <div class="flex">
+              <h2>Settlement</h2>
+              <span id="round"></span>
+            </div>
+            <p id="clock"></p>
+            <div class="buttons">
+              <button data-op="Advance 1h">Advance 1h</button
+              ><button data-op="Refund">Refund sponsor</button>
+            </div>
+          </section>
+          <section id="audit">
+            <h2>Ledger check</h2>
+            <p id="proof"></p>
+            <small>Local contract</small><code id="address"></code>
+          </section>
+        </div>
+      </div>
+      <footer class="flex">
+        <span>Local demonstration · One server controls all test accounts</span
+        ><span id="sync"></span>
+      </footer>
+    </main>
+    <dialog id="confirm">
+      <h2 id="question"></h2>
+      <p id="consequence"></p>
+      <form method="dialog" class="buttons">
+        <button value="cancel" autofocus>Cancel</button
+        ><button value="yes" class="primary">Confirm</button>
+      </form>
+    </dialog>
+    <script>
+      const el = (id) => document.getElementById(id);
+const btn = (op, label = op, highlight = false) =>
+  '<button data-op="' +
+  op +
+  '" class="' +
+  (highlight ? "primary" : "") +
+  '">' +
+  label +
+  "</button>";
+const sample = "AidLock | Flood relief | V07 | kits=1";
+const colors = ["#3959db", "#efad42", "#119479", "#94a3be"];
+let state,
+  digest = "",
+  fileName = "",
+  busy = false,
+  stale = true,
+  view = "overview",
+  timer,
+  readTime = 0;
+const tag = (s, t = "") => '<span class="tag ' + t + '">' + s + "</span>";
+function notify(text, error = false) {
+  clearTimeout(timer);
+  el("msg").className = error ? "bad" : "";
+  el("msg").textContent = text;
+  timer = setTimeout(() => (el("msg").textContent = ""), 4800);
+}
+function activity() {
+  if (!state) return;
+  const q = el("search").value.trim().toLowerCase(),
+    filter = el("filter").value;
+  const list =
+    view === "activity"
+      ? state.log.filter(
+          (x) =>
+            (filter === "All outcomes" ||
+              filter === (x.ok ? "Confirmed" : "Reverted")) &&
+            [x.action, x.block, x.hash, x.sender]
+              .join(" ")
+              .toLowerCase()
+              .includes(q),
+        )
+      : state.log.slice(0, 5);
+  const open = new Set(
+    [...el("log").querySelectorAll("details[open]")].map((d) => d.dataset.hash),
+  );
+  el("log").innerHTML =
+    list
+      .map((x) => {
+        const icon = x.ok
+          ? x.action.startsWith("Pay")
+            ? "↗"
+            : x.action.startsWith("Claim")
+              ? "↓"
+              : "✓"
+          : "×";
+        return (
+          '<details data-hash="' +
+          x.hash +
+          '" ' +
+          (open.has(x.hash) ? "open" : "") +
+          '><summary><span class="symbol ' +
+          (x.ok ? "" : "bad") +
+          '">' +
+          icon +
+          '</span><span class="desc"><b>' +
+          x.action +
+          '</b><span class="muted">Block ' +
+          x.block +
+          " · " +
+          Number(x.gas).toLocaleString("en-US") +
+          " gas</span></span>" +
+          tag(x.ok ? "Confirmed" : "Reverted", x.ok ? "good" : "bad") +
+          "</summary><small>Transaction hash</small><code>" +
+          x.hash +
+          "</code><small>Sender</small><code>" +
+          x.sender +
+          "</code></details>"
+        );
+      })
+      .join("") || "<p>No transactions match these filters.</p>";
+}
+function route() {
+  view = ["activity", "evidence"].includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "overview";
+  document.body.classList.remove("overview", "activity", "evidence");
+  document.body.classList.add(view);
+  document
+    .querySelectorAll("nav a")
+    .forEach((a) =>
+      a.hash === "#" + view
+        ? a.setAttribute("aria-current", "page")
+        : a.removeAttribute("aria-current"),
+    );
+  activity();
+  window.scrollTo(0, 0);
+}
+window.onhashchange = route;
+el("search").oninput = el("filter").onchange = activity;
+function render(s) {
+  state = s;
+  const { audit: a, partners: p } = s;
+  el("address").textContent = s.contract;
+  el("network").textContent = "Local EVM · Block " + a.block;
+  el("held").textContent = a.held;
+  let sum = 0;
+  el("ring").style.background =
+    "conic-gradient(" +
+    s.balances
+      .map(
+        (x, i) =>
+          colors[i] + " " + sum + "% " + (sum += (100 * x) / a.deposit) + "%",
+      )
+      .join(",") +
+    ")";
+  el("metrics").innerHTML = ["Available", "Reserved", "Paid", "Refunded"]
+    .map(
+      (k, i) =>
+        '<div><i style="--c:' +
+        colors[i] +
+        '"></i>' +
+        k +
+        '<div class="value">' +
+        s.balances[i] +
+        "</div></div>",
+    )
+    .join("");
+  el("proof").textContent = a.warnings.length
+    ? a.warnings.join(" · ")
+    : a.history.length +
+      " contract events checked. Event totals and escrow balance agree.";
+  const i = p.findIndex((x) => x.won),
+    w = p[i],
+    ngo = "AB"[i];
+  el("status").innerHTML = tag(
+    w
+      ? "Claimed by " + ngo
+      : s.closed
+        ? "Closed"
+        : s.issued
+          ? "Issued"
+          : "Awaiting issue",
+    w ? "good" : "",
+  );
+  el("guide").textContent = w
+    ? w.settled
+      ? "Payment complete. This voucher cannot be used again."
+      : w.sealed
+        ? "Receipt sealed. Two distinct reviewers must approve the payout."
+        : "One kit reserved. Seal the delivery receipt to begin review."
+    : s.closed
+      ? "The redemption window has closed."
+      : s.issued
+        ? "Authorize either partner for ten minutes. Only one can claim the kit."
+        : "Issue this voucher to let the holder authorize a partner.";
+  el("desk").innerHTML =
+    (!s.issued && !s.closed
+      ? "<p>" + btn("Issue V07", "Issue V07", true) + "</p>"
+      : "") +
+    p
+      .map((x, j) => {
+        const n = "AB"[j];
+        return (
+          '<div class="partner"><div class="flex"><span class="avatar">' +
+          n +
+          "</span><div><b>NGO " +
+          n +
+          '</b><div class="muted">' +
+          (x.won
+            ? "1 kit claimed"
+            : s.closed
+              ? "Closed"
+              : w
+                ? "Voucher used"
+                : x.allowed
+                  ? "Authorized"
+                  : "No consent") +
+          '</div></div></div><div class="buttons">' +
+          (s.issued && !w && !s.closed
+            ? btn("Allow " + n, x.allowed ? "Renew" : "Allow")
+            : "") +
+          (s.issued && !s.closed && x.allowed
+            ? btn("Claim at " + n, w ? "Test duplicate" : "Claim kit", !w)
+            : "") +
+          "</div></div>"
+        );
+      })
+      .join("");
+  const matches = w?.sealed && digest === w.receipt;
+  const mismatch = w?.sealed && !matches;
+  el("match").className = mismatch ? "bad" : matches ? "good" : "muted";
+  el("match").textContent = !w
+    ? "Waiting for a claim."
+    : !w.sealed
+      ? "Check the selected file before sealing."
+      : matches
+        ? "✓ Exact match with the sealed receipt."
+        : "Receipt mismatch. Select the original file to resume review.";
+  el("name").textContent = fileName;
+  el("digest").textContent = digest;
+  el("sealed").innerHTML = w?.sealed
+    ? "<small>Sealed digest</small><code>" + w.receipt + "</code>"
+    : "";
+  el("review").innerHTML = !w
+    ? ""
+    : !w.sealed
+      ? btn("Seal " + ngo, "Seal for NGO " + ngo, true)
+      : "<b>" +
+        w.votes +
+        ' of 3 approved · 2 required</b><div class="buttons">' +
+        (w.settled
+          ? "Paid once"
+          : matches
+            ? w.reviewers
+                .map((v, j) =>
+                  v
+                    ? tag("R" + (j + 1) + " ✓", "good")
+                    : btn(
+                        "Review " + ngo + " · R" + (j + 1),
+                        "Approve R" + (j + 1),
+                      ),
+                )
+                .join("")
+            : "Review paused") +
+        "</div>" +
+        (mismatch && !w.settled
+          ? ""
+          : btn(
+              "Pay " + ngo,
+              w.settled
+                ? "Test repeat payout"
+                : w.votes >= 2
+                  ? "Pay NGO " + ngo
+                  : "Test early payout",
+              w.votes >= 2 && !w.settled,
+            ));
+  el("round").innerHTML = tag(
+    s.closed ? "Closed" : "Open",
+    s.closed ? "" : "good",
+  );
+  el("clock").textContent = s.closed
+    ? s.balances[0]
+      ? "Unreserved funds are ready to refund."
+      : "No funds available for refund."
+    : "Advance the local clock to close claims and test the sponsor refund.";
+  activity();
+  lock(busy);
+}
+function lock(flag) {
+  busy = flag;
+  document.querySelectorAll("button,input").forEach((b) => {
+    if (b.closest("dialog") || b.id === "search") return;
+    b.disabled =
+      flag ||
+      ((stale || !state) && !!b.dataset.op) ||
+      (!state && b.id === "reset") ||
+      (b.dataset.op === "Refund" && (!state?.closed || !state.balances[0])) ||
+      (b.dataset.op === "Advance 1h" && state?.closed);
+  });
+}
+async function select(bytes, name) {
+  digest =
+    "0x" +
+    Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (x) => x.toString(16).padStart(2, "0"),
+    ).join("");
+  fileName = name;
+  if (state) render(state);
+}
+const original = () =>
+  select(new TextEncoder().encode(sample), "Sample receipt · 1 kit");
+async function run(fn) {
+  if (busy) return;
+  lock(true);
+  try {
+    await fn();
+  } catch (e) {
+    notify(e.message, true);
+  } finally {
+    lock(false);
+  }
+}
+function warn(message) {
+  stale = true;
+  document.body.classList.add("offline");
+  el("warning").textContent = message;
+  el("warning").hidden = false;
+  el("network").textContent = "Stale data";
+  lock(busy);
+}
+async function snapshot(op) {
+  const r = await fetch(op ? "/" + encodeURIComponent(op) : "/state", {
+    method: op ? "POST" : "GET",
+    cache: "no-store",
+    signal: AbortSignal.timeout(9000),
+    headers: op ? { "X-AidLock": "local", "X-Receipt": digest } : {},
+  });
+  if (!r.ok) throw Error("Could not verify campaign state.");
+  return r.json();
+}
+async function request(op, background = false) {
+  try {
+    if (op) {
+      const before = await snapshot();
+      if (
+        before.contract !== state?.contract ||
+        before.audit.block !== state.audit.block ||
+        before.closed !== state.closed ||
+        JSON.stringify(before.partners) !== JSON.stringify(state.partners) ||
+        before.audit.warnings.length > 0
+      ) {
+        render(before);
+        if (before.audit.warnings.length)
+          warn("Ledger check failed. Review audit.");
+        notify("Campaign updated elsewhere. Review before retrying.", true);
+        return;
+      }
+    }
+    const s = await snapshot(op);
+    const changed =
+      stale ||
+      s.contract !== state?.contract ||
+      s.audit.block !== state.audit.block ||
+      JSON.stringify(s.partners) !== JSON.stringify(state.partners) ||
+      s.closed !== state.closed;
+    stale = false;
+    readTime = Date.now();
+    el("warning").hidden = true;
+    document.body.classList.remove("offline");
+    if (changed || !background) render(s);
+    el("sync").textContent = "Last checked " + new Date().toLocaleTimeString();
+    if (s.audit.warnings.length)
+      warn("Ledger check failed. Review the audit before continuing.");
+    if (op) {
+      const failed = op !== "Advance 1h" && !s.log[0].ok;
+      const reason =
+        op.startsWith("Claim") && s.partners.some((x) => x.won)
+          ? "Voucher already used."
+          : op.startsWith("Pay")
+            ? s.partners.some((x) => x.settled)
+              ? "Already paid."
+              : "Two approvals required."
+            : "Check permissions and campaign status.";
+      notify(
+        failed
+          ? op + " reverted. " + reason + " No funds moved."
+          : op + " confirmed.",
+        failed,
+      );
+    }
+  } catch (e) {
+    warn(
+      op
+        ? "Outcome unknown. Refresh and check history before retrying."
+        : "Connection interrupted. Balances may be stale. Refresh to reconnect.",
+    );
+    if (!background) throw e;
+  }
+}
+function ask(title, body) {
+  const d = el("confirm");
+  el("question").textContent = title;
+  el("consequence").textContent = body;
+  d.returnValue = "cancel";
+  return new Promise((resolve) => {
+    d.onclose = () => resolve(d.returnValue === "yes");
+    d.showModal();
+  });
+}
+el("file").onchange = (e) =>
+  run(async () => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.size || f.size > 10485760)
+      throw Error(
+        "Choose a nonempty file up to 10 MB. Previous selection retained.",
+      );
+    await select(await f.arrayBuffer(), f.name);
+  });
+document.onclick = (e) => {
+  const link = e.target.closest("a");
+  if (link && link.hash === location.hash) {
+    e.preventDefault();
+    window.scrollTo(0, 0);
+    return;
+  }
+  const b = e.target.closest("button");
+  if (!b || b.closest("dialog")) return;
+  run(async () => {
+    if (b.id === "export") {
+      await request();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(state, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      a.download = "AidLock-block-" + state.audit.block + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      return;
+    }
+    if (b.id === "sample") return original();
+    if (b.id === "edit")
+      return select(
+        new TextEncoder().encode(sample.replace("kits=1", "kits=2")),
+        "Altered sample · 2 kits",
+      );
+    if (b.id === "reset") {
+      if (
+        !(await ask(
+          "Start a new round?",
+          "This discards the local chain and its history. Export the audit first if you need a copy.",
+        ))
+      )
+        return;
+      await original();
+      return request("New round");
+    }
+    const op = b.dataset.op;
+    if (
+      op?.startsWith("Seal ") &&
+      !(await ask(
+        "Seal this receipt?",
+        fileName +
+          " will be locked to this batch. The digest cannot be replaced.",
+      ))
+    )
+      return;
+    if (
+      op === "Advance 1h" &&
+      !(await ask(
+        "Close the redemption window?",
+        "Advancing the test clock ends claims for both NGOs. Existing batches can still settle.",
+      ))
+    )
+      return;
+    if (op) notify("Waiting for the local chain…");
+    await request(op);
+  });
+};
+function poll() {
+  if (busy || document.hidden || Date.now() - readTime < 5000) return;
+  run(() => request(null, true));
+}
+setInterval(poll, 15000);
+document.addEventListener("visibilitychange", poll);
+route();
+run(async () => {
+  await original();
+  await request();
+});
+
+    </script>
+  </body>
+</html>
