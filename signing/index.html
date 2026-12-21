@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>AidLock · Reviewer signing</title>
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f6fa;
+      color: #182442;
+      font: 15px/1.55 system-ui;
+    }
+    header {
+      border-bottom: 1px solid #dfe5ee;
+      background: white;
+    }
+    main,
+    header > div {
+      width: min(94%, 1030px);
+      margin: auto;
+    }
+    .row,
+    header > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header > div {
+      padding: 15px 0;
+    }
+    strong {
+      letter-spacing: -1px;
+      font-size: 23px;
+    }
+    button,
+    a {
+      font: 600 14px system-ui;
+      border: 1px solid #cad4e5;
+      background: white;
+      color: #223968;
+      padding: 11px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button:hover,
+    a:hover {
+      border-color: #3354cb;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .primary {
+      background: #304fc9;
+      color: white;
+      border-color: #304fc9;
+    }
+    h1 {
+      font-size: clamp(28px, 4vw, 39px);
+      letter-spacing: -1.6px;
+      margin: 25px 0 4px;
+    }
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.4px;
+      margin: 0 0 12px;
+    }
+    small {
+      font: 600 12px monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #536582;
+    }
+    p {
+      color: #55647e;
+      margin: 6px 0 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+    }
+    section {
+      min-width: 0;
+      background: white;
+      border-radius: 16px;
+      border: 1px solid #dfe6ef;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+    .strip {
+      background: #192b52;
+      color: white;
+    }
+    .strip b {
+      font-size: 26px;
+      display: block;
+    }
+    .strip small {
+      color: #cadaff;
+    }
+    .strip div {
+      flex: 1;
+      min-width: 105px;
+    }
+    .item {
+      border-top: 1px solid #e0e6f0;
+      padding: 14px 0;
+    }
+    .ok {
+      color: #086b52;
+    }
+    .bad {
+      color: #a3362c;
+    }
+    code {
+      font-size: 12px;
+      display: block;
+      overflow-wrap: anywhere;
+      margin: 7px 0;
+      color: #50617a;
+    }
+    #invoice {
+      background: #eef2ff;
+      color: #2443a6;
+      padding: 15px;
+      border-radius: 9px;
+      font: 600 14px monospace;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    footer {
+      font-size: 13px;
+      color: #52637d;
+      padding: 12px 0 25px;
+    }
+    #message:not(:empty) {
+      padding: 10px 0;
+    }
+    label {
+      display: block;
+      margin: 15px 0;
+    }
+    input {
+      accent-color: #304fc9;
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid #8da8ff;
+    }
+    @media (max-width: 740px) {
+      .grid {
+        display: block;
+      }
+      section {
+        padding: 16px;
+      }
+      .strip div {
+        min-width: 40%;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <strong>AidLock</strong><small>Local EVM / Reviewer signing</small
+      ><button id="reset">Reset demo</button>
+    </div>
+  </header>
+  <main>
+    <h1>Approve a food kit payment</h1>
+    <p>
+      NGO A · Voucher V07 · Two of three reviewers must sign the same receipt.
+    </p>
+    <section class="strip row">
+      <div><small>Reviewers</small><b id="seats">—</b></div>
+      <div><small>Approvals</small><b id="count">—</b></div>
+      <div><small>Reserved</small><b id="reserved">—</b></div>
+      <div><small>Paid</small><b id="paid">—</b></div>
+    </section>
+    <div id="message" role="status"></div>
+    <div class="grid">
+      <div>
+        <section>
+          <h2 id="identity">This browser tab</h2>
+          <code id="address"></code>
+          <p id="guide"></p>
+          <div class="row">
+            <button class="primary" id="join" disabled>Join as reviewer</button
+            ><a href="/" target="_blank" rel="noopener" id="open"
+              >Open another tab ↗</a
+            >
+          </div>
+          <div id="inspect" hidden>
+            <p id="invoice"></p>
+            <label
+              ><input type="checkbox" id="alter" /> Compare a changed receipt (2
+              kits)</label
+            >
+            <div id="match"></div>
+            <details>
+              <summary>Compare SHA-256 digests</summary>
+              <small>Selected receipt</small><code id="local"></code
+              ><small>Sealed on chain</small><code id="sealed"></code>
+            </details>
+            <label id="check"
+              ><input id="attest" type="checkbox" /> I reviewed the one-kit
+              sample and authorize a 10 test wei reimbursement.</label
+            >
+            <button class="primary" id="vote" disabled>Sign approval</button>
+          </div>
+        </section>
+        <section>
+          <h2>NGO settlement</h2>
+          <p id="settle">Payment locked until two votes are confirmed.</p>
+          <button id="pay" disabled>Pay NGO A · 10 test wei</button>
+        </section>
+      </div>
+      <div>
+        <section>
+          <h2>Reviewer register</h2>
+          <div id="register"></div>
+        </section>
+        <section>
+          <h2>On-chain evidence</h2>
+          <p id="proof">
+            After three reviewers join, the demo automatically issues, claims
+            and seals one sample voucher.
+          </p>
+          <div id="history"></div>
+        </section>
+      </div>
+    </div>
+    <footer>
+      Disposable test wallets live only in each tab. Reloading loses that key.
+      Reset if seats become inaccessible. One person can control multiple tabs.
+      This demo validates signatures, not human identity. No personal wallet or
+      real funds required.
+    </footer>
+  </main>
+  <script type="module" src="/sign.js"></script>
+</html>

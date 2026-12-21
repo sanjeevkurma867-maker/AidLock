@@ -9,10 +9,11 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Working local contract | [Voucher redemption, escrow and two-reviewer approval](contracts/AidLock.sol) |
 | Browser interface | [Dashboard sources](ui/) and [event reconciliation](audit.mjs) |
 | Duplicate claim protection | [Both transaction orders in a single block](race.mjs) |
+| Browser-signed approvals | [Three-tab review demo](signing/) and [signature checks](signing.test.mjs) |
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Branch ownership](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
-The current build uses local test accounts. Independent wallet signing, an approved public test network and the final submission video are pending.
+The current build uses local test accounts. A separate signing demo uses disposable browser wallets. External wallet integration, an approved public test network and the final submission video are pending.
 
 [Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
@@ -68,3 +69,17 @@ Run `node race.mjs` from the project folder. Each run creates isolated local tes
 For each order, one voucher reserves 10 test wei, the later attempt reverts, and two reviewers authorize one payment. This checks duplicate reimbursement under competing submissions. Transaction order does not establish who physically delivered a kit. The local hashes are ephemeral and cannot be verified on a public explorer.
 
 Run `node --test settlement.test.mjs` for these cases plus a failed payment followed by a successful retry. The deliberately rejecting recipient exists only in the test fixture.
+
+## Try reviewer signing in three tabs
+
+Run `npm run signing` after installing dependencies. Open http://127.0.0.1:4401/ in three tabs. This isolated round does not change the dashboard on port 4398. Use **Reset demo** if a prior local round is present.
+
+1. Choose **Join as reviewer** once in each tab. Keep the tabs open. Each has its own temporary test wallet. Only its address goes to the local server during registration.
+2. The third registration starts the test chain and prepares a single food kit claim. The campaign holds 100 test wei. Gas for reviews comes from a separate local test account.
+3. Compare the changed receipt. A mismatch blocks the signing button. Switch back to the original, read it and sign in one tab. Check that the payment remains locked.
+4. Sign in a different tab. The NGO can now collect 10 test wei once. Compare the two reviewer addresses and the payment event. Confirm that 90 test wei remain.
+5. Run `node --test signing.test.mjs` to check the allowed transaction fields, replay prevention and payment gate.
+
+### Trust boundaries
+
+The browser uses ethers to sign a direct Solidity approve call. The local relay checks the target, expected method, receipt digest, reviewer, chain, nonce, value and gas settings before broadcasting. It never needs the reviewer’s private key. The local server still serves the JavaScript, controls test-chain setup and other roles, and can reset the demo. One person can open several tabs. Real deployment needs independent reviewer enrollment and persistent external wallets. Never import personal keys. A digest can show that bytes match, but cannot prove that a delivery happened.
