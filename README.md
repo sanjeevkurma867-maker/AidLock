@@ -2,6 +2,20 @@
 
 A local Solidity prototype for two NGOs sharing a food voucher programme. A voucher reserves exactly 10 test wei for one NGO. Two distinct reviewers must approve the same sealed receipt before withdrawal. Inspect local transaction hashes and balances from the browser.
 
+## Project progress
+
+| Milestone | Evidence |
+| --- | --- |
+| Working local contract | [Voucher redemption, escrow and two-reviewer approval](contracts/AidLock.sol) |
+| Browser interface | [Dashboard sources](ui/) and [event reconciliation](audit.mjs) |
+| Duplicate claim protection | [Both transaction orders in a single block](race.mjs) |
+| Failed payment recovery | [Settlement tests](settlement.test.mjs) |
+| Team workflow | [Branch ownership](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
+
+The current build uses local test accounts. Independent wallet signing, an approved public test network and the final submission video are pending.
+
+[Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
+
 ## Run with Node 24 and npm
 
 From the directory containing package.json run:
