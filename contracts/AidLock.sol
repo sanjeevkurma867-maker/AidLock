@@ -19,6 +19,7 @@ contract AidLock {
     mapping(address => bool) public reviewer;
     mapping(bytes32 => address) public holder;
     mapping(bytes32 => mapping(address => uint256)) public consentUntil;
+    mapping(bytes32 => mapping(address => uint256)) public consentNonce;
     mapping(bytes32 => address) public redeemedBy;
     mapping(address => Batch) public batches;
     mapping(address => mapping(address => bool)) public voted;
@@ -57,9 +58,28 @@ contract AidLock {
 
     // Setting until to zero revokes consent before redemption.
     function authorize(bytes32 id, address ngo, uint256 until) external {
-        require(holder[id]==msg.sender && partner[ngo], "holder or partner");
+        _authorize(id, ngo, until, msg.sender);
+    }
+
+    // One sequence per voucher/NGO. Direct updates also invalidate older signatures.
+    function authorizeSigned(bytes32 id, address ngo, uint256 until, uint8 v, bytes32 r, bytes32 s) external {
+        bytes32 domain = keccak256(abi.encode(
+            keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+            keccak256("AidLock Consent"), keccak256("1"), block.chainid, address(this)
+        ));
+        bytes32 message = keccak256(abi.encode(
+            keccak256("Consent(bytes32 voucher,address ngo,uint256 until,uint256 nonce)"),
+            id, ngo, until, consentNonce[id][ngo]
+        ));
+        address signer = ecrecover(keccak256(abi.encodePacked(hex"1901", domain, message)), v, r, s);
+        _authorize(id, ngo, until, signer);
+    }
+
+    function _authorize(bytes32 id, address ngo, uint256 until, address signer) private {
+        require(signer!=address(0) && holder[id]==signer && partner[ngo], "holder or partner");
         require(redeemedBy[id]==address(0) && block.timestamp<deadline, "inactive");
         require(until==0 || (until>block.timestamp && until<=deadline && until<=block.timestamp+15 minutes), "expiry");
+        consentNonce[id][ngo]++;
         consentUntil[id][ngo]=until;
         emit Consent(id,ngo,until);
     }

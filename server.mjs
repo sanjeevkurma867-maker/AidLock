@@ -45,7 +45,16 @@ function actions(receipt) {
     [2, "B"],
   ]) {
     ops["Allow " + name] = async () =>
-      as(7).authorize(voucher, addr(i), (await s.now()) + 600, gas);
+      as(7).authorize(
+        voucher,
+        addr(i),
+        Math.min(
+          Number(await s.contract.deadline()),
+          Math.max(await s.now(), Math.floor(Date.now() / 1000)) + 600,
+        ),
+        gas,
+      );
+    ops["Revoke " + name] = () => as(7).authorize(voucher, addr(i), 0, gas);
     ops["Claim at " + name] = () => as(i).redeem(voucher, gas);
     ops["Seal " + name] = () => as(i).seal(receipt, gas);
     if (!reviewers.length)
@@ -67,13 +76,17 @@ async function snapshot() {
   );
   const now = await s.now();
   const winner = await c.redeemedBy(voucher);
+  const owner = await c.holder(voucher);
   const partners = await Promise.all(
     [1, 2].map(async (i) => {
       const b = await c.batches(addr(i));
+      const until = Number(await c.consentUntil(voucher, addr(i)));
       return {
         address: addr(i),
         amount: String(b.amount),
-        allowed: (await c.consentUntil(voucher, addr(i))) > now,
+        allowed: until > now,
+        until,
+        nonce: String(await c.consentNonce(voucher, addr(i))),
         won: winner === addr(i),
         receipt: b.receipt,
         sealed: BigInt(b.receipt) !== 0n,
@@ -102,7 +115,11 @@ async function snapshot() {
           ledger,
         ),
     contract: c.target,
-    issued: (await c.holder(voucher)) === addr(7),
+    issued: owner !== ZeroAddress,
+    holderWallet: owner !== ZeroAddress && owner !== addr(7) ? owner : null,
+    voucher: owner === ZeroAddress ? null : voucher,
+    deadline: Number(await c.deadline()),
+    chainTime: now,
     partners,
     balances,
     log,
@@ -175,7 +192,50 @@ createServer(async (req, res) => {
         else reviewers = seats;
       } else if (reviewers.length > 0 && reviewers.length < 3)
         return send(409, { error: "Waiting for three wallets" });
-      else if (key === "Sign") {
+      else if (key === "Issue to holder") {
+        let recipient;
+        try {
+          recipient = getAddress(req.headers["x-holder"]);
+        } catch {
+          return send(400, { error: "Invalid holder wallet." });
+        }
+        if (
+          recipient === ZeroAddress ||
+          reviewers.includes(recipient) ||
+          s.actors.some((a) => a.address === recipient)
+        )
+          return send(400, { error: "Use a separate holder wallet." });
+        if (
+          (await s.contract.holder(voucher)) !== ZeroAddress ||
+          (await s.now()) >= (await s.contract.deadline())
+        )
+          return send(409, { error: "Issuance is closed." });
+        record(key, await mine(s.as(6).issue(voucher, recipient, gas)));
+      } else if (
+        /^(Allow|Revoke) [AB]$/.test(key) &&
+        (await s.contract.holder(voucher)) !== addr(7)
+      ) {
+        const ngo = addr(key.endsWith("A") ? 1 : 2);
+        const until = Number(req.headers["x-until"]);
+        if (
+          !Number.isSafeInteger(until) ||
+          until < 0 ||
+          (until === 0) !== key.startsWith("Revoke")
+        )
+          return send(400, { error: "Invalid consent expiry." });
+        let tx;
+        try {
+          const { v, r, s: part } = Signature.from(req.headers["x-consent"]);
+          tx = await mine(
+            s.as(9).authorizeSigned(voucher, ngo, until, v, r, part),
+          );
+        } catch {
+          return send(400, {
+            error: "Consent rejected. Check the holder, permission and expiry.",
+          });
+        }
+        record(key, tx);
+      } else if (key === "Sign") {
         if (reviewers.length !== 3)
           return send(409, { error: "No wallet round" });
         const ngo = await s.contract.redeemedBy(voucher);

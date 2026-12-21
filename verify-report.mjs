@@ -81,7 +81,10 @@ export async function verifyReport(report, url) {
   const deposit = BigInt(tx.value),
     history = [],
     batches = new Map(),
-    claimed = new Set();
+    claimed = new Set(),
+    issued = new Set(),
+    permissions = new Map(),
+    times = new Map();
   let available = deposit,
     reserved = 0n,
     paid = 0n,
@@ -105,7 +108,33 @@ export async function verifyReport(report, url) {
         hash: log.transactionHash,
         fields: { amount: amount?.toString() },
       });
-      if (event === "Redeemed") {
+      if (event === "Issued") {
+        check(!issued.has(f.voucher), "Repeated issuance");
+        issued.add(f.voucher);
+      } else if (event === "Consent") {
+        check(
+          issued.has(f.voucher) &&
+            !claimed.has(f.voucher) &&
+            roles.slice(0, 2).includes(f.ngo),
+          "Invalid consent",
+        );
+        permissions.set(f.voucher + f.ngo, f.until);
+      } else if (event === "Redeemed") {
+        if (!times.has(log.blockNumber)) {
+          const header = await rpc(
+            "eth_getBlockByNumber",
+            log.blockNumber,
+            false,
+          );
+          check(header.hash === log.blockHash, "Claim block mismatch");
+          times.set(log.blockNumber, BigInt(header.timestamp));
+        }
+        const timestamp = times.get(log.blockNumber);
+        check(
+          timestamp < end &&
+            (permissions.get(f.voucher + f.ngo) ?? 0n) > timestamp,
+          "Claim lacks active holder consent",
+        );
         check(
           roles.slice(0, 2).includes(f.ngo) &&
             !claimed.has(f.voucher) &&

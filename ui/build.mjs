@@ -9,6 +9,8 @@ writeFileSync(
       () =>
         read("external.js") +
         "\n" +
+        read("consent.js") +
+        "\n" +
         read("wallet.js") +
         "\n" +
         read("progress.js") +

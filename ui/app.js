@@ -214,6 +214,12 @@ function render(s) {
         : s.issued
           ? "Authorize either partner for ten minutes. Only one can claim the kit."
           : "Issue this voucher to let the holder authorize a partner.";
+  const controlsHolder =
+    !s.holderWallet || s.holderWallet === holderSigner?.address;
+  if (s.holderWallet && !w && !s.closed)
+    el("guide").textContent = controlsHolder
+      ? "This tab signs for the holder. Keep it open. Allow or revoke each NGO separately before redemption."
+      : "Only the original holder tab can change consent.";
   el("desk").innerHTML = p
     .map((x, j) => {
       const n = "AB"[j];
@@ -230,11 +236,16 @@ function render(s) {
             : w
               ? "Voucher used"
               : x.allowed
-                ? "Authorized"
+                ? "Allowed until " +
+                  new Date(x.until * 1000).toLocaleTimeString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }) +
+                  " IST"
                 : "No consent") +
         '</div></div></div><div class="buttons">' +
-        (s.issued && !w && !s.closed
-          ? btn("Allow " + n, x.allowed ? "Renew" : "Allow")
+        (s.issued && !w && !s.closed && controlsHolder
+          ? btn("Allow " + n, x.allowed ? "Renew" : "Allow") +
+            (x.allowed ? btn("Revoke " + n, "Revoke") : "")
           : "") +
         (s.issued && !s.closed && x.allowed
           ? btn("Claim at " + n, w ? "Test duplicate" : "Claim kit", !w)
@@ -625,6 +636,28 @@ document.onclick = (e) => {
       return request("New round");
     }
     const op = b.dataset.op;
+    if (
+      op === "Issue to holder" &&
+      !(await ask(
+        "Issue V07 to this tab?",
+        "A temporary wallet in this tab will control beneficiary consent. Refreshing or closing it loses access. Use fictional data only.",
+      ))
+    )
+      return;
+    if (state?.holderWallet && /^(Allow|Revoke) [AB]$/.test(op)) {
+      const revoke = op.startsWith("Revoke");
+      if (
+        !(await ask(
+          (revoke ? "Revoke consent for NGO " : "Allow NGO ") +
+            op.slice(-1) +
+            "?",
+          revoke
+            ? "Sign a revocation. It takes effect when confirmed, provided the voucher is still unused."
+            : "Sign permission for one kit for up to ten minutes, ending earlier if the campaign closes.",
+        ))
+      )
+        return;
+    }
     if (
       op?.startsWith("Seal ") &&
       !(await ask(

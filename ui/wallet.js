@@ -51,6 +51,11 @@ function renderWallet(s) {
   if (eligible || n)
     el("wallet-actions").innerHTML +=
       '<button id="network-help">Network setup</button>';
+  if (!s.issued && !s.closed && (n === 0 || n === 3))
+    el("wallet-actions").innerHTML += btn(
+      "Issue to holder",
+      "Issue to a temporary holder wallet",
+    );
   el("roster").innerHTML = s.wallets
     .map((a, i) => {
       const signed = s.partners.some((p) => p.reviewers[i]);
@@ -71,9 +76,11 @@ function renderWallet(s) {
       );
     })
     .join("");
-  el("mode-footer").textContent = n
-    ? "Local test · One person can open multiple tabs. The server controls the other roles."
-    : "Local demo · Server-controlled roles";
+  el("mode-footer").textContent = s.holderWallet
+    ? "Local demo · Holder signs in the issuing tab. The server relays consent."
+    : n
+      ? "Local test · One person can open multiple tabs. The server controls the other roles."
+      : "Local demo · Server-controlled roles";
 }
 function voteControls(s, w) {
   const seat = mySeat(s);
@@ -84,6 +91,13 @@ function voteControls(s, w) {
     : btn("Sign", "Sign as R" + (seat + 1), true);
 }
 async function walletHeaders(op) {
+  if (op === "Issue to holder") {
+    const { Wallet } = await import("/ethers.js");
+    holderSigner = Wallet.createRandom();
+    return { "X-Holder": holderSigner.address };
+  }
+  if (state.holderWallet && /^(Allow|Revoke) [AB]$/.test(op))
+    return signConsent(holderSigner, state, op);
   if (op !== "Sign" && op !== "Join") return {};
   const { Wallet, Interface } = await import("/ethers.js");
   if (op === "Join") {

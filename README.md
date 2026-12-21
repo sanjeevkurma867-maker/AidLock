@@ -43,6 +43,18 @@ Use a fresh local campaign. Issue V07, allow B, claim at B and seal the sample. 
 
 The 24-hour grace period is a prototype policy. Two distinct votes before the cutoff preserve payout rights indefinitely. Neither the sponsor nor a third party can release that approved reserve. An approved NGO that cannot receive a transfer still needs a working withdrawal path. A missed approval window may also leave a genuine delivery unpaid. A real programme would need an agreed review period and dispute process.
 
+## Let the beneficiary control consent
+
+Open **Wallet options** before issuing V07. Choose **Issue to a temporary holder wallet**. This creates a disposable key in the current tab. Keep that tab open. If you also want wallet reviewers, register all three reviewers before choosing this issuance method. The regular **Issue V07** button uses a server-controlled beneficiary.
+
+1. Allow NGO A and NGO B from the holder tab. Each permission lasts up to ten minutes, capped at campaign closure.
+2. Open the dashboard in a second tab. It can play the NGO role, but only the original holder tab can change permissions. Revoke A from the holder tab. Wait for confirmation before attempting a claim at B.
+3. Redeem at B. Check Activity for the consent changes and successful redemption. Download the settlement report after payment. The checker compares the claim block time with the latest permission for that voucher and NGO.
+
+The holder signs EIP-712 data containing the voucher, NGO, expiry and a per-NGO sequence number. The domain binds the signature to the network and contract. The relay pays test gas. Both direct and signed permission changes advance the sequence. Replaying a confirmed or superseded grant fails. Revocation must reach the chain before redemption. It cannot reverse a completed claim.
+
+The temporary wallet is lost on refresh. The server still hosts the browser code, issues vouchers and controls the local network. This demonstrates separate signing keys without proving independent people or hiding on-chain addresses.
+
 ## Optional MetaMask reviewer
 
 1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Open **Wallet options**, choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.

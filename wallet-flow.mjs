@@ -100,15 +100,39 @@ try {
   await post("Join", join(2));
   assert.notEqual(old, state.contract);
   await post("Issue V07", { "x-round": old }, 409);
-  for (const op of [
-    "Issue V07",
-    "Allow A",
-    "Allow B",
-    "Claim at B",
-    "Claim at A",
-    "Seal B",
-  ])
-    await post(op);
+  const holder = Wallet.createRandom();
+  const signConsent = new Function(
+    readFileSync("ui/consent.js", "utf8") + ";return signConsent",
+  )();
+  const consent = (op) => signConsent(holder, state, op);
+  await post("Issue to holder", { "x-holder": seats[0].address }, 400);
+  await post("Issue to holder", { "x-holder": holder.address });
+  assert.equal(state.holderWallet, holder.address);
+  await post("Allow A", {}, 400);
+  const original = await consent("Allow A");
+  await post("Allow B", original, 400);
+  await post("Allow A", original);
+  await post("Allow A", original, 400);
+  await post("Allow B", await consent("Allow B"));
+  await post("Revoke A", await consent("Revoke A"));
+  await post("Allow A", original, 400);
+  assert.deepEqual(
+    state.partners.map((p) => p.allowed),
+    [false, true],
+  );
+  await post("Claim at A");
+  assert.equal(state.log[0].ok, false);
+  assert.deepEqual(state.balances, [100, 0, 0, 0]);
+  await post("Allow A", await consent("Allow A"));
+  const pending = await consent("Revoke B");
+  await post("Claim at B");
+  await post("Revoke B", pending, 400);
+  await post("Claim at A");
+  await post("Seal B");
+  assert.ok(!JSON.stringify(state.report).includes(holder.address));
+  console.log(
+    "PASS: holder signature, isolated revocation, replay prevention, claim finality",
+  );
   assert.equal(state.log[1].ok, false);
   assert.deepEqual(state.balances, [90, 10, 0, 0]);
   await post("Review B · R1", {}, 404);
