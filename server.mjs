@@ -12,10 +12,10 @@ const persistent = process.argv.includes("--resume");
 const showcase = process.argv.includes("--showcase");
 if (showcase && persistent)
   throw Error("Showcase requires a disposable chain.");
-const port = Number(
+let port = Number(
   process.env.PORT || (showcase ? 4400 : persistent ? 4399 : 4398),
 );
-const host = "127.0.0.1:" + port;
+let host;
 
 let store,
   ready = false;
@@ -192,6 +192,7 @@ async function start() {
   }
   ready = true;
   console.log("http://" + host);
+  process.send?.({ type: "ready", port, contract: s.contract.target });
 }
 async function handleAction(req) {
   const key = decodeURIComponent(req.url.slice(1));
@@ -432,8 +433,14 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, "127.0.0.1", () => {
+  port = server.address().port;
+  host = "127.0.0.1:" + port;
   startup = start().catch((err) => {
     console.error("Cannot open campaign:", err.message);
-    process.exit(1);
+    if (process.send)
+      process.send({ type: "startup-error", message: err.message }, () =>
+        process.exit(1),
+      );
+    else process.exit(1);
   });
 });

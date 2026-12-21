@@ -9,12 +9,9 @@ import assert from "node:assert/strict";
 import * as ethers from "ethers";
 import { Wallet, Interface, id } from "ethers";
 import { digest } from "./signing/round.mjs";
-import { createServer } from "node:net";
-const probe = createServer().listen(0, "127.0.0.1");
-await once(probe, "listening");
-const port = probe.address().port;
-await new Promise((resolve) => probe.close(resolve));
-const origin = "http://127.0.0.1:" + port;
+// Bind an OS-selected port directly, then reuse it across recovery checks.
+let port = 0,
+  origin;
 const resume = process.argv.includes("--recovery");
 const home = mkdtempSync(pathJoin(tmpdir(), "aidlock-round-"));
 let child;
@@ -30,22 +27,56 @@ async function launch(options = []) {
     ["server.mjs", ...(resume ? ["--resume"] : []), ...options],
     {
       env: { ...process.env, PORT: String(port), AIDLOCK_HOME: home },
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "ignore", "inherit", "ipc"],
     },
   );
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error("Startup timed out")), 15000);
-    child.once("exit", () => {
+  const server = child;
+  const label = options[0] || (resume ? "saved" : "local");
+  const ready = await new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () =>
+        finish(
+          new Error(
+            label + " server did not signal readiness within 45 seconds",
+          ),
+        ),
+      45000,
+    );
+    function finish(error, result) {
       clearTimeout(timer);
-      reject(Error("Server exited"));
-    });
-    child.stdout.on("data", (d) => {
-      if (String(d).includes(origin)) {
-        clearTimeout(timer);
-        resolve();
-      }
-    });
+      server.off("error", finish);
+      server.off("exit", onExit);
+      server.off("message", onMessage);
+      if (error) reject(error);
+      else resolve(result);
+    }
+    function onExit(code, signal) {
+      finish(
+        new Error(
+          label + " server exited before readiness (" + (signal || code) + ")",
+        ),
+      );
+    }
+    function onMessage(message) {
+      if (message?.type === "startup-error") finish(new Error(message.message));
+      if (message?.type === "ready") finish(null, message);
+    }
+    server.once("error", finish);
+    server.once("exit", onExit);
+    server.on("message", onMessage);
   });
+  assert.ok(Number.isInteger(ready.port) && ready.port > 0);
+  if (port) assert.equal(ready.port, port);
+  port = ready.port;
+  origin = "http://127.0.0.1:" + port;
+  const response = await fetch(origin + "/state", {
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(response.status, 200);
+  const initial = await response.json();
+  assert.equal(initial.contract, ready.contract);
+  assert.equal(initial.persistent, resume);
+  assert.deepEqual(initial.audit.warnings, []);
 }
 try {
   await launch();
@@ -543,7 +574,7 @@ let state;
     await stop();
     const checkpoint = pathJoin(home, String(port), "campaign.json");
     writeFileSync(checkpoint, "{}");
-    await assert.rejects(launch(), /Server exited/);
+    await assert.rejects(launch(), /Damaged campaign checkpoint/);
     assert.equal(readFileSync(checkpoint, "utf8"), "{}");
     console.log(
       "PASS: abrupt restart preserves registration, expiry and dispute. Damaged checkpoint refused.",
