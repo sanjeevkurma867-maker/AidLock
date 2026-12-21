@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AidLock · Campaign rehearsal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#132e36;font:16px/1.5 system-ui}main{max-width:1040px;margin:auto;padding:3vw}header,.row{display:flex;justify-content:space-between;align-items:center;gap:14px}header{border-bottom:1px solid #cdd6ce;padding-bottom:18px}strong{font-size:23px;letter-spacing:-1px}small{font:bold 12px monospace;letter-spacing:1px}h1{font:clamp(34px,5vw,55px)/1.05 Georgia;margin:38px 0 10px;letter-spacing:-1px}p{margin:8px 0 22px;color:#45616a}.stats,.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#143842;border-radius:18px;overflow:hidden;margin:25px 0;color:#acedd6}.stats div{padding:21px 24px;border-right:1px solid #36555d}.stats b{display:block;color:white;font-size:34px}.grid{background:none;color:inherit;grid-template-columns:1.12fr 1fr;gap:20px}section{background:white;padding:24px;border:1px solid #dae3db;border-radius:18px}button{padding:12px;border-radius:10px;background:white;color:#12554d;border:1px solid #abc9bc;font:600 14px system-ui;cursor:pointer}button:hover{background:#d9f7ed}#next{width:100%;background:#006756;color:white;font-size:16px;padding:16px}#next:hover{background:#005044}h2{font-size:21px;line-height:1.25;margin:14px 0}.row button{flex:1}hr{border:0;border-top:1px solid #dce5dd;margin:24px 0}li{border-top:1px solid #e3e8e4;padding:11px 0;font-size:14px;list-style:none}ul{padding:0;margin-bottom:0}em{color:#9d4315;font-style:normal;font-weight:bold}#tag{color:#006756}@media(max-width:680px){.stats{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}main{padding:16px}.stats div{padding:14px}header small{font-size:10px}}
+</style><main><header><strong>AidLock</strong><small>LOCAL SIMULATION</small><button id="reset">Reset</button></header>
+<h1>One voucher, one payout.</h1><p>Flood relief &nbsp; / &nbsp; Food kits &nbsp; / &nbsp; Round 01 &nbsp; · &nbsp; 100 test units funded, 10 per kit</p>
+<div class="stats"><div>Available<b id="available"></b></div><div>Reserved<b id="reserved"></b></div><div>Paid<b id="paid"></b></div><div>Refunded<b id="refunded"></b></div></div>
+<div class="grid"><section><small id="tag"></small><h2 id="title"></h2><p id="hint"></p><button id="next"></button><hr><h2>Test the rules</h2><p>Try either action at any step. The same rules apply.</p><div class="row"><button id="again">Retry at NGO A</button><button id="early">Request payout</button></div></section>
+<section><small>ACTIVITY &nbsp; / &nbsp; NEWEST FIRST</small><h2 id="status"></h2><ul id="events" aria-live="polite"></ul></section></div>
+<p>Offline rehearsal only. Roles, consent, receipts and time are simulated. No wallet, blockchain connection or real money. Reloading resets the run.</p></main>
+<script>
+// Local specification for one campaign. Roles and time are simulated.
+function initial(funds=100) {
+  if (!Number.isSafeInteger(funds) || funds<0) throw Error('Invalid deposit')
+  return {funds, available:funds,reserved:0,paid:0,refunded:0,claims:{},batches:{},closed:false}
+}
+function apply(state,{type,actor,id,consent,evidence}) {
+  const s=structuredClone(state)
+  const require=(ok,msg)=>{if(!ok) throw Error(msg)}
+  const partner=['A','B'].includes(actor)
+  const batch=s.batches[actor]
+  switch(type){
+    case 'claim':
+      require(!s.closed,'Round closed')
+      require(partner && consent===actor,'Partner consent required')
+      require(['V07','V08'].includes(id),'Unknown voucher')
+      require(!s.claims[id],'Already redeemed at NGO '+s.claims[id])
+      require(!batch?.sealed,'Batch already sealed')
+      require(s.available>=10,'Insufficient budget')
+      s.claims[id]=actor
+      s.available-=10;s.reserved+=10
+      s.batches[actor]??={amount:0,votes:[],sealed:false,paid:false}
+      s.batches[actor].amount+=10
+      break
+    case 'seal':
+      require(partner && batch && !batch.sealed,'No open batch')
+      require(typeof evidence==='string' && evidence.trim(),'Receipt required')
+      batch.evidence=evidence;batch.sealed=true
+      break
+    case 'approve': {
+      const b=s.batches[id]
+      require(['R1','R2','R3'].includes(actor),'Reviewer only')
+      require(b?.sealed && !b.paid && evidence===b.evidence,'Check sealed receipt')
+      require(!b.votes.includes(actor),'Reviewer already voted')
+      b.votes.push(actor);break
+    }
+    case 'pay':
+      require(partner && batch?.sealed,'No sealed batch for caller')
+      require(!batch.paid,'Batch already paid')
+      require(batch.votes.length>=2,'Two distinct approvals required')
+      batch.paid=true;s.reserved-=batch.amount;s.paid+=batch.amount;break
+    case 'close':
+      require(actor==='clock' && !s.closed,'Round still active or already closed')
+      s.closed=true;break
+    case 'refund':
+      require(actor==='sponsor' && s.closed && s.available>0,'No refund available')
+      s.refunded+=s.available;s.available=0;break
+    default: throw Error('Unknown action')
+  }
+  if(s.available+s.reserved+s.paid+s.refunded!==s.funds)throw Error('Balance mismatch')
+  return s
+}
+
+const el=id=>document.getElementById(id)
+const a={type:'claim',actor:'A',id:'V07',consent:'A'},pay={type:'pay',actor:'A'},vote={type:'approve',actor:'R1',id:'A',evidence:'receipt-7'}
+const steps=[
+['Redeem V07 at NGO A','The voucher holder authorizes NGO A. Watch 10 units move into reserve.',a],
+['Try V07 at NGO B','A fresh authorization cannot make a used voucher eligible again.',{...a,actor:'B',consent:'B'}],
+['Seal NGO A’s batch','Freeze the receipt and the amount for one kit.',{type:'seal',actor:'A',evidence:'receipt-7'}],
+['Approve as reviewer 1','One of three reviewers signs off on the receipt.',vote],
+['Try an early payout','Only one reviewer has approved. The reserve should stay locked.',pay],
+['Approve as reviewer 2','Two distinct reviewers now agree on the same receipt.',{...vote,actor:'R2'}],
+['Pay NGO A','The NGO can collect the reserved amount once.',pay],
+['Close the round','Simulate reaching the campaign deadline.',{type:'close',actor:'clock'}],
+['Refund the sponsor','Return the unspent 90 units to the sponsor.',{type:'refund',actor:'sponsor'}]]
+let state,i
+function render(){
+ for(const k of ['available','reserved','paid','refunded'])el(k).textContent=state[k]
+ el('status').textContent='V07  ·  '+(state.claims.V07?'Used at NGO A':'Unused')+'  /  '+(state.batches.A?.votes.length||0)+' of 2 approvals'
+ const step=steps[i]
+ el('tag').textContent=step?'STEP 0'+(i+1)+' / 09':'REHEARSAL COMPLETE'
+ el('title').textContent=step?.[0]||'100 units accounted for'
+ el('hint').textContent=step?.[1]||'NGO A received 10 units. The sponsor recovered 90. The second claim added nothing.'
+ el('next').textContent=step?.[0]||'Start over'
+}
+function act([name,_,op]){
+ const entry=document.createElement('li')
+ try{state=apply(state,op);entry.textContent='✓ '+name}
+ catch(e){entry.innerHTML='<em>Blocked</em> · '+name+' — '+e.message}
+ el('events').prepend(entry);render()
+}
+function reset(){state=initial();i=0;el('events').innerHTML='<li>Campaign funded · 100 units</li>';render()}
+el('reset').onclick=reset
+el('next').onclick=()=>steps[i]?act(steps[i++]):reset()
+el('again').onclick=()=>act(steps[0])
+el('early').onclick=()=>act(steps[6])
+reset()
+</script></html>
