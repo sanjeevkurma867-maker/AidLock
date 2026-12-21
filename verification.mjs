@@ -25,7 +25,7 @@ export function createVerifier(
   }
   const abi = new Interface(artifact.abi);
   const creation = "0x" + artifact.evm.bytecode.object;
-  return async function verifyReport(report, url, progress = () => {}) {
+  async function replay(report, url, progress) {
     check(report && typeof report === "object", "Invalid report header");
     const { contract, deployment, block, blockHash } = report;
     check(
@@ -271,7 +271,7 @@ export function createVerifier(
     );
     await confirmBlock();
     progress("escrow");
-    const verified = makeReport(contract, deployment, blockHash, {
+    return makeReport(contract, deployment, blockHash, {
       block,
       chainId,
       deposit,
@@ -279,11 +279,18 @@ export function createVerifier(
       totals,
       history,
     });
+  }
+  async function verifyReport(report, url, progress = () => {}) {
+    const verified = await replay(report, url, progress);
     check(
       sameJson(verified, report),
       "Report differs from on-chain settlement",
     );
     progress("report");
     return verified;
-  };
+  }
+
+  // Reconstruction never compares or certifies an uploaded report.
+  verifyReport.reconstruct = (anchor, url) => replay(anchor, url, () => {});
+  return verifyReport;
 }

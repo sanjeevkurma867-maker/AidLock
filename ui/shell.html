@@ -236,7 +236,8 @@
             <div class="flex"><h2>Ledger check</h2><a href="#verify">Verify report →</a></div>
             <p id="proof"></p>
             <div id="report-tools" hidden>
-              <button id="download-report">Save settlement report</button>
+              <div class="buttons"><button id="download-report">Save settlement report</button><button id="download-anchor">Save block reference</button></div>
+              <p class="muted">The block reference lets an auditor rebuild the totals directly from a node. It contains no reported amounts.</p>
               <p class="muted">Omits personal wallet addresses and receipt digests. Public transaction references can still identify accounts.</p>
             </div>
             <small>Local contract</small><code id="address"></code>

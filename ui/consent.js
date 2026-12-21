@@ -1,11 +1,11 @@
 // A separate disposable signer for the beneficiary in this tab.
 let holderSigner;
-function consentMessage(round, partner, until) {
+function consentMessage(round, partner, until, expectedChain = 1337) {
   return {
     domain: {
       name: "AidLock Consent",
       version: "1",
-      chainId: 1337,
+      chainId: expectedChain,
       verifyingContract: round.contract,
     },
     types: {
@@ -24,11 +24,11 @@ function consentMessage(round, partner, until) {
     },
   };
 }
-async function signConsent(signer, round, op) {
+async function signConsent(signer, round, op, expectedChain = 1337) {
   if (!signer || signer.address !== round.holderWallet)
     throw Error("Use the original holder tab.");
   if (
-    round.audit.chainId !== "1337" ||
+    round.audit.chainId !== String(expectedChain) ||
     round.closed ||
     round.partners.some((p) => p.won)
   )
@@ -40,21 +40,32 @@ async function signConsent(signer, round, op) {
     ? 0
     : Math.min(round.deadline, now + 600);
   if (now >= round.deadline) throw Error("Campaign deadline reached.");
-  const { domain, types, message } = consentMessage(round, partner, until);
+  const { domain, types, message } = consentMessage(
+    round,
+    partner,
+    until,
+    expectedChain,
+  );
   return {
     "X-Until": String(until),
     "X-Consent": await signer.signTypedData(domain, types, message),
   };
 }
 
-async function signDelivery(signer, round, received, selected) {
+async function signDelivery(
+  signer,
+  round,
+  received,
+  selected,
+  expectedChain = 1337,
+) {
   const partner = round.partners.find((p) => p.won);
   if (
     !signer ||
     signer.address !== round.holderWallet ||
     !partner ||
     round.reviewClosed ||
-    round.audit.chainId !== "1337" ||
+    round.audit.chainId !== String(expectedChain) ||
     !(partner.delivery === 1 || (received && partner.delivery === 2))
   )
     throw Error("Check the holder tab and delivery status.");
@@ -63,7 +74,7 @@ async function signDelivery(signer, round, received, selected) {
   const domain = {
     name: "AidLock Delivery",
     version: "1",
-    chainId: 1337,
+    chainId: expectedChain,
     verifyingContract: round.contract,
   };
   const types = {

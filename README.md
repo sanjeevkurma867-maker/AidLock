@@ -137,6 +137,32 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
 - AI-assisted development. Confirm event rules and network before submission. Public deployment, live extension testing, production review and real-world verification are pending.
 
+## Rebuild the settlement from a block reference
+
+Under **Ledger check**, choose **Save block reference**. The five fields identify a chain, contract, deployment transaction, block number and block hash. The reference contains no balances or transfer totals. An auditor can reconstruct the report without using the dashboard’s accounting. Confirm the expected contract and block with the campaign operator.
+
+With the rehearsal still running, use the actual downloaded filename and the correct port.
+
+    AIDLOCK_RPC=http://127.0.0.1:4400/rpc node network.mjs reconstruct ~/Downloads/AidLock-anchor-18.json > rebuilt.json
+    node verify-report.mjs rebuilt.json http://127.0.0.1:4400/rpc
+
+The replay checks the deployment against the compiled contract, reads events in groups of 512 blocks, checks storage and reconciles the escrow. The maximum span is 8,192 blocks from deployment, inclusive. An endpoint must support historical reads for that range. The node is a trust dependency. Network traffic goes to the operator-supplied endpoint. The file cannot select an endpoint. Never send a local reference to an unrelated network.
+
+## Test a different EVM network locally
+
+Run `node --test network.test.mjs`. An isolated node with chain ID 31337 estimates the deployment, mines it, processes signed consent and two reviewer approvals, blocks premature withdrawal, then checks delivery, payout, refund and historical reports. The dashboard stays on local chain 1337. No public testnet is configured.
+
+For an unsigned preview, prepare a JSON object with these fields.
+
+| Fields | Input |
+| --- | --- |
+| chainId | Expected decimal chain ID as a string |
+| sponsor, ngoA, ngoB, reviewer1, reviewer2, reviewer3, issuer | Seven distinct test addresses |
+| priceWei, depositWei | Positive integer strings, for example `"10"` and `"100"` |
+| deadline | Unix seconds as a number, at least five minutes ahead of the latest block |
+
+Set `AIDLOCK_RPC` to an isolated test RPC that supports gas estimates. The dashboard's restricted RPC does not offer this method. Run `node network.mjs preview campaign.json` to inspect the creation data, role mapping, kit count and estimated fee. The preview does not sign or send transactions. Gas estimates can change. Use test networks only and keep credentials outside JSON and Git. Confirm the organizer's protocol before selecting a public network.
+
 ## Check a settlement without the dashboard
 
 1. Under **Ledger check**, choose **Save settlement report**. Keep this local campaign running. Copy the expected contract address separately so you can check that you are looking at the right campaign.

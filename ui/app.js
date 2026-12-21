@@ -680,8 +680,9 @@ document.onclick = (e) => {
       el("help").showModal();
       return;
     }
-    if (b.id === "export" || b.id === "download-report") {
-      const compact = b.id === "download-report";
+    if (["export", "download-report", "download-anchor"].includes(b.id)) {
+      const compact = b.id !== "export",
+        anchor = b.id === "download-anchor";
       const expectedContract = state?.contract;
       await request();
       if (
@@ -691,14 +692,23 @@ document.onclick = (e) => {
         throw Error(
           "Report unavailable. Check the round and ledger before exporting.",
         );
+      let payload = compact ? state.report : state;
+      if (anchor) {
+        const { chainId, contract, deployment, block, blockHash } = payload;
+        payload = { chainId, contract, deployment, block, blockHash };
+      }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(compact ? state.report : state, null, 2)], {
+        new Blob([JSON.stringify(payload, null, 2)], {
           type: "application/json",
         }),
       );
       a.download =
-        (compact ? "AidLock-settlement-" : "AidLock-block-") +
+        (anchor
+          ? "AidLock-anchor-"
+          : compact
+            ? "AidLock-settlement-"
+            : "AidLock-block-") +
         state.audit.block +
         ".json";
       a.click();

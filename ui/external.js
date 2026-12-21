@@ -1,9 +1,15 @@
-function approvalMessage(contract, ngo, receipt, amountWei) {
+function approvalMessage(
+  contract,
+  ngo,
+  receipt,
+  amountWei,
+  expectedChain = 1337,
+) {
   return {
     domain: {
       name: "AidLock Local Review",
       version: "1",
-      chainId: 1337,
+      chainId: expectedChain,
       verifyingContract: contract,
     },
     types: {
