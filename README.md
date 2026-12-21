@@ -46,3 +46,11 @@ For an isolated HTTP check without losing the open campaign run `PORT=4488 npm r
 ## Git collaboration
 
 See [TEAM.md](TEAM.md) for branch ownership and pull requests. The generated index.html stays local. Running `npm run dev` builds it automatically. After pulling UI changes, rebuild and refresh the browser.
+
+## Rehearse the same-block demonstration
+
+Run `node race.mjs` from the project folder. Each run creates isolated local test chains and disposable NGO signers. It does not reset the browser dashboard. The script checks that each claim would work separately, queues both before mining, and confirms that they share a block. It tests both execution orders with controlled local fees. Read the two receipt positions and outcomes, then the payment and remaining balance.
+
+For each order, one voucher reserves 10 test wei, the later attempt reverts, and two reviewers authorize one payment. This checks duplicate reimbursement under competing submissions. Transaction order does not establish who physically delivered a kit. The local hashes are ephemeral and cannot be verified on a public explorer.
+
+Run `node --test settlement.test.mjs` for these cases plus a failed payment followed by a successful retry. The deliberately rejecting recipient exists only in the test fixture.
