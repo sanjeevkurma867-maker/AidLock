@@ -13,7 +13,7 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Branch ownership](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
-The current build uses local test accounts. The main dashboard supports disposable browser wallets for reviewers. External wallet integration, an approved public test network and the final submission video are pending.
+The current build uses local test accounts. The main dashboard supports disposable browser wallets for reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
 
 [Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
@@ -26,6 +26,14 @@ From the directory containing package.json run:
     npm run dev
 
 Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
+
+## Optional MetaMask reviewer
+
+1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
+2. Select that network, choose **Connect MetaMask** and **Register connected wallet** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
+3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer to unlock payout.
+
+The tests use a simulated wallet provider with real signatures on local Ganache. Live extension testing is pending. Account changes require reconnection. A server restart loses the round. Do not use real funds.
 
 ## Recommended demo · one contract from redemption to payment
 
@@ -47,10 +55,10 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 ## Scope and limits
 
 - contracts/AidLock.sol implements one funded round with immutable roles, a single sealed batch per partner, and a fixed kit price. References are public. Use fictional data only. One voucher per eligible person depends on issuer checks.
-- chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewer keys stay inside individual browser tabs. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
+- chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewers sign in a temporary browser tab or through MetaMask. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
 - index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unresolved reserves may stay locked indefinitely.
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
-- AI-assisted development. Confirm event rules and network before submission. Public deployment, persistent external wallets, production review and real-world verification are pending.
+- AI-assisted development. Confirm event rules and network before submission. Public deployment, live extension testing, production review and real-world verification are pending.
 
 ## Audit and evidence
 

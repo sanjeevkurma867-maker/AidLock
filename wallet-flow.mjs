@@ -1,4 +1,5 @@
 // Isolated HTTP integration test. Never reset a developer's active dashboard.
+import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -29,6 +30,16 @@ try {
     });
   });
   let state = await (await fetch(origin + "/state")).json();
+  const rpc = async (method) =>
+    (
+      await fetch(origin + "/rpc", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }),
+      })
+    ).json();
+  assert.equal((await rpc("eth_chainId")).result, "0x539");
+  assert.equal((await rpc("eth_accounts")).error.code, -32601);
   const post = async (action, extra = {}, code = 200) => {
     const response = await fetch(origin + "/" + encodeURIComponent(action), {
       method: "POST",
@@ -93,7 +104,26 @@ try {
   await post("Sign", vote, 400);
   await post("Pay B");
   assert.equal(state.log[0].ok, false);
-  await post("Sign", await sign(0));
+  const approvalMessage = new Function(
+    readFileSync("ui/external.js", "utf8") + ";return approvalMessage",
+  )();
+  const partner = state.partners[1];
+  const { domain, types, message } = approvalMessage(
+    state.contract,
+    partner.address,
+    digest,
+    partner.amount,
+  );
+  const typed = async (changes) => ({
+    "x-approval": await seats[0].signTypedData(domain, types, {
+      ...message,
+      ...changes,
+    }),
+  });
+  await post("Sign", await typed({ amountWei: 20 }), 400);
+  await post("Sign", await typed({}));
+  assert.equal(state.log[0].reviewer, seats[0].address);
+  assert.notEqual(state.log[0].sender, seats[0].address);
   await post("Pay B");
   assert.equal(state.log[0].ok, true);
   assert.deepEqual(state.balances, [90, 0, 10, 0]);

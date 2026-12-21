@@ -1,4 +1,5 @@
-import { getAddress, ZeroAddress, Transaction } from "ethers";
+import { reviewRpc } from "./review-rpc.mjs";
+import { Signature, getAddress, ZeroAddress, Transaction } from "ethers";
 import { relayVote } from "./signing/round.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -65,6 +66,7 @@ async function snapshot() {
       const b = await c.batches(addr(i));
       return {
         address: addr(i),
+        amount: String(b.amount),
         allowed: (await c.consentUntil(voucher, addr(i))) > now,
         won: winner === addr(i),
         receipt: b.receipt,
@@ -98,6 +100,7 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(obj));
   };
   if (req.headers.host !== host) return send(403, {});
+  if (req.url === "/rpc") return reviewRpc(req, res, s.provider);
   if (req.method === "GET" && req.url === "/") {
     res.writeHead(200, { "Content-Type": "text/html;charset=utf-8" });
     return res.end(readFileSync(new URL("./index.html", import.meta.url)));
@@ -153,6 +156,31 @@ createServer(async (req, res) => {
         const batch = await s.contract.batches(ngo);
         if (BigInt(batch.receipt) === 0n || batch.votes >= 2n)
           return send(409, { error: "Review is not open" });
+        if (req.headers["x-approval"]) {
+          try {
+            const sig = Signature.from(req.headers["x-approval"]);
+            const tx = await mine(
+              s.as(9).approveSigned(ngo, batch.receipt, sig.v, sig.r, sig.s),
+            );
+            const event = tx.logs
+              .map((l) => s.contract.interface.parseLog(l))
+              .find((e) => e?.name === "Approved");
+            const signer = event.args.reviewerAddress;
+            record(
+              "Wallet review " +
+                (ngo === addr(1) ? "A" : "B") +
+                " · R" +
+                (reviewers.indexOf(signer) + 1),
+              tx,
+            );
+            log[0].reviewer = signer;
+            return send(200, await snapshot());
+          } catch {
+            return send(400, {
+              error: "Approval rejected. Check the wallet and receipt.",
+            });
+          }
+        }
         const raw = req.headers["x-signed"];
         try {
           const index = reviewers.indexOf(Transaction.from(raw).from);

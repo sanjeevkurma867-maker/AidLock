@@ -82,12 +82,30 @@ contract AidLock {
     }
 
     function approve(address ngo, bytes32 receipt) external {
+        _approve(ngo, receipt, msg.sender);
+    }
+
+    // One immutable batch per NGO. Both approval paths share the same vote record.
+    function approveSigned(address ngo, bytes32 receipt, uint8 v, bytes32 r, bytes32 s) external {
+        bytes32 domain = keccak256(abi.encode(
+            keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+            keccak256("AidLock Local Review"), keccak256("1"), block.chainid, address(this)
+        ));
+        bytes32 message = keccak256(abi.encode(
+            keccak256("Approval(address ngo,bytes32 receipt,uint256 amountWei)"),
+            ngo, receipt, batches[ngo].amount
+        ));
+        address signer = ecrecover(keccak256(abi.encodePacked(hex"1901", domain, message)), v, r, s);
+        _approve(ngo, receipt, signer);
+    }
+
+    function _approve(address ngo, bytes32 receipt, address signer) private {
         Batch storage b=batches[ngo];
-        require(reviewer[msg.sender] && !voted[ngo][msg.sender], "reviewer or duplicate");
+        require(reviewer[signer] && !voted[ngo][signer], "reviewer or duplicate");
         require(receipt!=0 && receipt==b.receipt && !b.settled, "invalid evidence");
-        voted[ngo][msg.sender]=true;
+        voted[ngo][signer]=true;
         b.votes++;
-        emit Approved(ngo,msg.sender,receipt);
+        emit Approved(ngo,signer,receipt);
     }
 
     function withdraw() external {

@@ -26,6 +26,29 @@ function renderWallet(s) {
     (eligible && n
       ? '<a href="/" rel="noopener" target="_blank">Open another tab ↗</a>'
       : "");
+  if ((eligible || n) && seat < 0) {
+    el("wallet-actions").innerHTML +=
+      '<button id="connect">Connect MetaMask</button>';
+  }
+  if (sessionWallet?.provider) {
+    el("mode-info").textContent =
+      "MetaMask · " +
+      sessionWallet.address.slice(0, 8) +
+      "…" +
+      sessionWallet.address.slice(-4) +
+      (seat >= 0 ? " · Reviewer " + (seat + 1) : " · Observer");
+    if (seat < 0 && eligible)
+      el("wallet-actions").innerHTML = btn(
+        "Join",
+        "Register connected wallet",
+        true,
+      );
+    el("wallet-actions").innerHTML +=
+      '<button id="disconnect">Disconnect from app</button>';
+  }
+  if (eligible || n)
+    el("wallet-actions").innerHTML +=
+      '<button id="network-help">Network setup</button>';
   el("roster").innerHTML = s.wallets
     .map((a, i) => {
       const signed = s.partners.some((p) => p.reviewers[i]);
@@ -73,6 +96,13 @@ async function walletHeaders(op) {
     state.audit.chainId !== "1337"
   )
     throw Error("Check the active round, signer and receipt.");
+  if (sessionWallet.provider)
+    return signExternal(
+      sessionWallet,
+      state,
+      batch,
+      await import("/ethers.js"),
+    );
   const data = new Interface([
     "function approve(address,bytes32)",
   ]).encodeFunctionData("approve", [batch.address, digest]);
@@ -87,4 +117,35 @@ async function walletHeaders(op) {
     data,
   });
   return { "X-Signed": raw };
+}
+
+function detachExternal() {
+  const provider = sessionWallet?.provider;
+  if (!provider) return;
+  for (const event of ["accountsChanged", "chainChanged", "disconnect"])
+    provider.removeListener?.(event, detachExternal);
+  sessionWallet = undefined;
+  if (state) render(state);
+  notify("Wallet disconnected from this tab. Reconnect to review.", true);
+}
+async function connectExternal() {
+  const provider = window.ethereum;
+  if (!provider?.isMetaMask)
+    throw Error(
+      "Open this page in a browser with MetaMask, or use a test wallet.",
+    );
+  const accounts = await provider.request({ method: "eth_requestAccounts" });
+  if (!accounts.length) throw Error("Select a test account.");
+  const { getAddress } = await import("/ethers.js");
+  const address = getAddress(accounts[0]);
+  if (BigInt(await provider.request({ method: "eth_chainId" })) !== 1337n)
+    throw Error("Select local network 1337. See Network setup.");
+  if (!state.wallets.includes(address) && state.wallets.length === 3)
+    throw Error("Choose a registered account for this round.");
+  if (sessionWallet?.provider) detachExternal();
+  sessionWallet = { provider, address };
+  for (const event of ["accountsChanged", "chainChanged", "disconnect"])
+    provider.on?.(event, detachExternal);
+  render(state);
+  notify("Wallet connected. No approval signed.");
 }

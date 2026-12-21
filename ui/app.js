@@ -74,6 +74,7 @@ function activity() {
           x.hash +
           "</code><small>Sender</small><code>" +
           x.sender +
+          (x.reviewer ? "<br>Reviewer " + x.reviewer : "") +
           "</code></details>"
         );
       })
@@ -212,16 +213,18 @@ function render(s) {
         (w.settled
           ? "Paid once"
           : matches
-            ? s.wallets.length===3 ? voteControls(s,w) : w.reviewers
-                .map((v, j) =>
-                  v
-                    ? tag("R" + (j + 1) + " ✓", "good")
-                    : btn(
-                        "Review " + ngo + " · R" + (j + 1),
-                        "Approve R" + (j + 1),
-                      ),
-                )
-                .join("")
+            ? s.wallets.length === 3
+              ? voteControls(s, w)
+              : w.reviewers
+                  .map((v, j) =>
+                    v
+                      ? tag("R" + (j + 1) + " ✓", "good")
+                      : btn(
+                          "Review " + ngo + " · R" + (j + 1),
+                          "Approve R" + (j + 1),
+                        ),
+                  )
+                  .join("")
             : "Review paused") +
         "</div>" +
         (mismatch && !w.settled
@@ -237,13 +240,27 @@ function render(s) {
             ));
   const decision = reviewDecision(s, digest);
   el("batch-title").textContent = decision.title;
-  el("verdict").innerHTML = tag(decision.verdict, decision.verdict === "Pending" ? "" : "good");
-  el("checks").innerHTML = decision.checks.map(([name, pass]) =>
-    '<div class="flex">' + name + tag(pass ? "Passed" : "Pending", pass ? "good" : "") + '</div>'
-  ).join("");
-  el("votes").innerHTML = decision.votes.map((yes, index) =>
-    tag("R" + (index + 1) + (yes ? " approved" : " waiting"), yes ? "good" : "")
-  ).join("");
+  el("verdict").innerHTML = tag(
+    decision.verdict,
+    decision.verdict === "Pending" ? "" : "good",
+  );
+  el("checks").innerHTML = decision.checks
+    .map(
+      ([name, pass]) =>
+        '<div class="flex">' +
+        name +
+        tag(pass ? "Passed" : "Pending", pass ? "good" : "") +
+        "</div>",
+    )
+    .join("");
+  el("votes").innerHTML = decision.votes
+    .map((yes, index) =>
+      tag(
+        "R" + (index + 1) + (yes ? " approved" : " waiting"),
+        yes ? "good" : "",
+      ),
+    )
+    .join("");
   el("next-review").textContent = decision.next;
   el("round").innerHTML = tag(
     s.closed ? "Closed" : "Open",
@@ -263,7 +280,10 @@ function lock(flag) {
     if (b.closest("dialog") || b.id === "search") return;
     b.disabled =
       flag ||
-      (state?.wallets.length>0&&state.wallets.length<3&&b.dataset.op&&b.dataset.op!=="Join") ||
+      (state?.wallets.length > 0 &&
+        state.wallets.length < 3 &&
+        b.dataset.op &&
+        b.dataset.op !== "Join") ||
       ((stale || !state) && !!b.dataset.op) ||
       (!state && b.id === "reset") ||
       (b.dataset.op === "Refund" && (!state?.closed || !state.balances[0])) ||
@@ -288,7 +308,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
-    notify(e.message, true);
+    notify(e.code === 4001 ? "Wallet connection cancelled." : e.message, true);
   } finally {
     lock(false);
   }
@@ -302,12 +322,38 @@ function warn(message) {
   lock(busy);
 }
 async function snapshot(op) {
+  let extras = {};
+  try {
+    if (op) extras = await walletHeaders(op);
+  } catch (error) {
+    throw Object.assign(
+      new Error(
+        error.code === 4001
+          ? "Wallet request cancelled. No vote sent."
+          : error.message,
+      ),
+      { walletOnly: true },
+    );
+  }
   const r = await fetch(op ? "/" + encodeURIComponent(op) : "/state", {
     method: op ? "POST" : "GET",
     cache: "no-store",
     signal: AbortSignal.timeout(9000),
-    headers: op ? { "X-AidLock": "local", "X-Receipt": digest, "X-Round":state.contract,...await walletHeaders(op) } : {},
+    headers: op
+      ? {
+          "X-AidLock": "local",
+          "X-Receipt": digest,
+          "X-Round": state.contract,
+          ...extras,
+        }
+      : {},
   });
+  if (op && [400, 409].includes(r.status)) {
+    const { error } = await r.json();
+    throw Object.assign(Error(error || "Check the current round and retry."), {
+      walletOnly: true,
+    });
+  }
   if (!r.ok) throw Error("Could not verify campaign state.");
   return r.json();
 }
@@ -318,7 +364,9 @@ async function request(op, background = false) {
       if (
         before.contract !== state?.contract ||
         before.audit.block !== state.audit.block ||
-        before.closed !== state.closed || (op!=="Join"&&JSON.stringify(before.wallets)!==JSON.stringify(state.wallets)) ||
+        before.closed !== state.closed ||
+        (op !== "Join" &&
+          JSON.stringify(before.wallets) !== JSON.stringify(state.wallets)) ||
         JSON.stringify(before.partners) !== JSON.stringify(state.partners) ||
         before.audit.warnings.length > 0
       ) {
@@ -334,7 +382,8 @@ async function request(op, background = false) {
       stale ||
       s.contract !== state?.contract ||
       s.audit.block !== state.audit.block ||
-      JSON.stringify(s.wallets)!==JSON.stringify(state.wallets)||JSON.stringify(s.partners) !== JSON.stringify(state.partners) ||
+      JSON.stringify(s.wallets) !== JSON.stringify(state.wallets) ||
+      JSON.stringify(s.partners) !== JSON.stringify(state.partners) ||
       s.closed !== state.closed;
     stale = false;
     readTime = Date.now();
@@ -362,6 +411,7 @@ async function request(op, background = false) {
       );
     }
   } catch (e) {
+    if (e.walletOnly) throw e;
     warn(
       op
         ? "Outcome unknown. Refresh and check history before retrying."
@@ -401,6 +451,13 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.id === "connect") return connectExternal();
+    if (b.id === "disconnect") return detachExternal();
+    if (b.id === "network-help") {
+      el("rpc-url").textContent = location.origin + "/rpc";
+      el("help").showModal();
+      return;
+    }
     if (b.id === "export") {
       await request();
       const a = document.createElement("a");
@@ -449,9 +506,21 @@ document.onclick = (e) => {
       ))
     )
       return;
-    if(op==="Sign"){
-      const batch=state.partners.find(p=>p.won)
-      if(!batch||digest!==batch.receipt||!await ask("Sign as R"+(mySeat(state)+1)+"?", "Approve 10 test wei for NGO "+(state.partners[0].won?"A":"B")+" against "+fileName+" in this local round. This vote cannot be undone."))return
+    if (op === "Sign") {
+      const batch = state.partners.find((p) => p.won);
+      if (
+        !batch ||
+        digest !== batch.receipt ||
+        !(await ask(
+          "Sign as R" + (mySeat(state) + 1) + "?",
+          "Approve 10 test wei for NGO " +
+            (state.partners[0].won ? "A" : "B") +
+            " against " +
+            fileName +
+            " in this local round. This vote cannot be undone.",
+        ))
+      )
+        return;
     }
     if (op) notify("Waiting for the local chain…");
     await request(op);
