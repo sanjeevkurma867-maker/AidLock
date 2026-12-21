@@ -4,6 +4,9 @@ import {createHash} from 'node:crypto'
 const origin='http://127.0.0.1:'+(process.env.PORT||4398)
 const hash=x=>'0x'+createHash('sha256').update(x).digest('hex')
 const good=hash('receipt 1'),bad=hash('receipt 2')
+const campaign=await fetch(origin+'/state')
+assert.equal(campaign.status,200)
+assert.equal((await campaign.json()).persistent,false,"Smoke tests require a temporary campaign")
 const html=await (await fetch(origin)).text()
 new Function(html.split('<script>')[1].split('</script>')[0])
 const send=async (name,digest=good)=>{

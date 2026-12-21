@@ -1,6 +1,8 @@
 // Isolated HTTP integration test. Never reset a developer's active dashboard.
 import { verifyReport } from "./verify-report.mjs";
-import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as pathJoin } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -13,11 +15,24 @@ await once(probe, "listening");
 const port = probe.address().port;
 await new Promise((resolve) => probe.close(resolve));
 const origin = "http://127.0.0.1:" + port;
-const child = spawn(process.execPath, ["server.mjs"], {
-  env: { ...process.env, PORT: String(port) },
-  stdio: ["ignore", "pipe", "inherit"],
-});
-try {
+const resume = process.argv.includes("--recovery");
+const home = mkdtempSync(pathJoin(tmpdir(), "aidlock-round-"));
+let child;
+async function stop() {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const stopped = once(child, "exit");
+  child.kill("SIGKILL");
+  await stopped;
+}
+async function launch() {
+  child = spawn(
+    process.execPath,
+    ["server.mjs", ...(resume ? ["--resume"] : [])],
+    {
+      env: { ...process.env, PORT: String(port), AIDLOCK_HOME: home },
+      stdio: ["ignore", "pipe", "inherit"],
+    },
+  );
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error("Startup timed out")), 15000);
     child.once("exit", () => {
@@ -31,6 +46,9 @@ try {
       }
     });
   });
+}
+try {
+  await launch();
   if (process.argv.includes("--benchmark")) {
     const { benchmark } = await import("./benchmark.mjs");
     await benchmark(origin);
@@ -58,6 +76,7 @@ try {
   assert.equal((await rpc("eth_chainId")).result, "0x539");
   assert.equal((await rpc("eth_accounts")).error.code, -32601);
   const verify = (report) => verifyReport(report, origin + "/rpc");
+  assert.equal(state.persistent, resume);
   const firstReport = state.report;
   await verify(firstReport);
   assert.equal(
@@ -101,7 +120,15 @@ try {
     );
     for (const copy of copies) assert.deepEqual(copy, state);
   }
+  async function restart() {
+    if (!resume) return;
+    await stop();
+    await launch();
+    await checkReaders();
+    await verify(state.report);
+  }
   await checkReaders();
+  if (resume) await post("New round", { "x-round": "" }, 409);
   const seats = [
     Wallet.createRandom(),
     Wallet.createRandom(),
@@ -109,6 +136,7 @@ try {
   ];
   const join = (i) => ({ "x-address": seats[i].address });
   await post("Join", join(0));
+  await restart();
   await checkReaders();
   await post("Join", join(0), 400);
   await post("Issue V07", {}, 409);
@@ -283,7 +311,9 @@ try {
   await post("Pay A");
   assert.equal(state.log[0].ok, false);
   await post("Advance 1h");
+  await restart();
   await post("Refund");
+  assert.equal(state.closed, true);
   assert.deepEqual(state.balances, [0, 10, 0, 90]);
   await post("End review");
   await checkReaders();
@@ -383,6 +413,7 @@ let state;
   tab = simulateTab();
   await tab.connectExternal();
   await post("Dispute delivery", await tab.walletHeaders("Dispute delivery"));
+  await restart();
   await post("Pay A");
   assert.equal(state.log[0].ok, false);
   tab = simulateTab();
@@ -398,6 +429,17 @@ let state;
   console.log(
     "PASS: simulated MetaMask holder reconnect, wrong account, network switch, dispute and settlement",
   );
+  if (resume) {
+    await stop();
+    const checkpoint = pathJoin(home, String(port), "campaign.json");
+    writeFileSync(checkpoint, "{}");
+    await assert.rejects(launch(), /Server exited/);
+    assert.equal(readFileSync(checkpoint, "utf8"), "{}");
+    console.log(
+      "PASS: abrupt restart preserves registration, expiry and dispute. Damaged checkpoint refused.",
+    );
+  }
 } finally {
-  child.kill();
+  await stop();
+  rmSync(home, { recursive: true, force: true });
 }

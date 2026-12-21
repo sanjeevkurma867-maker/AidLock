@@ -1,3 +1,4 @@
+import { recovery } from "./recovery.mjs";
 import { makeReport } from "./report.mjs";
 import { reviewRpc } from "./review-rpc.mjs";
 import { Signature, getAddress, ZeroAddress, Transaction } from "ethers";
@@ -7,9 +8,12 @@ import { readFileSync } from "node:fs";
 import { audit } from "./audit.mjs";
 import { randomBytes } from "node:crypto";
 import { setup, mine } from "./chain.mjs";
-const port = Number(process.env.PORT || 4398);
+const persistent = process.argv.includes("--resume");
+const port = Number(process.env.PORT || (persistent ? 4399 : 4398));
 const host = "127.0.0.1:" + port;
 
+let store,
+  ready = false;
 let s,
   voucher,
   log,
@@ -18,7 +22,7 @@ let s,
 const addr = (i) => s.actors[i].address;
 async function reset(seats = []) {
   const prev = s;
-  s = await setup(100n, seats.length === 3 ? seats : null);
+  s = await setup(100n, seats.length === 3 ? seats : null, store?.options());
   // V07 is a display label. The on-chain ID is independent of user data.
   voucher = "0x" + randomBytes(32).toString("hex");
   reviewers = seats;
@@ -128,16 +132,12 @@ async function snapshot() {
   const ledger = await audit(s, balances);
   const anchor = await s.provider.getBlock(ledger.block);
   return {
+    persistent,
     wallets: reviewers,
     audit: ledger,
     report: ledger.warnings.length
       ? null
-      : makeReport(
-          c.target,
-          c.deploymentTransaction().hash,
-          anchor.hash,
-          ledger,
-        ),
+      : makeReport(c.target, s.deployment, anchor.hash, ledger),
     contract: c.target,
     issued: owner !== ZeroAddress,
     externalHolder: log.some(
@@ -155,8 +155,205 @@ async function snapshot() {
     closed: now >= deadline,
   };
 }
-await reset();
-createServer(async (req, res) => {
+async function checkpoint() {
+  if (!store) return;
+  try {
+    await store.save(s, { voucher, log, reviewers });
+  } catch (e) {
+    ready = false;
+    throw e;
+  }
+}
+async function start() {
+  if (persistent) store = recovery(port);
+  const saved = store?.read();
+  if (saved) {
+    s = await setup(100n, null, store.options(saved));
+    ({ voucher, log, reviewers } = saved);
+    const recovered = await snapshot();
+    if (recovered.audit.warnings.length)
+      throw Error("Restored ledger failed reconciliation");
+  } else {
+    await reset();
+    await checkpoint();
+  }
+  ready = true;
+  console.log("http://" + host);
+}
+async function handleAction(req) {
+  const key = decodeURIComponent(req.url.slice(1));
+  if (req.headers["x-round"] && req.headers["x-round"] !== s.contract.target)
+    return [409, { error: "Round changed" }];
+  if (key === "New round") await reset();
+  else if (key === "Join") {
+    if (
+      log.length !== 1 ||
+      reviewers.length >= 3 ||
+      (await s.now()) >= (await s.contract.deadline())
+    )
+      return [409, { error: "Join before issuance in a fresh round" }];
+    let a;
+    try {
+      a = getAddress(req.headers["x-address"]);
+    } catch {
+      return [400, { error: "Invalid reviewer address" }];
+    }
+    if (a === ZeroAddress || reviewers.includes(a))
+      return [400, { error: "Choose a distinct wallet" }];
+    const seats = [...reviewers, a];
+    if (seats.length === 3) await reset(seats);
+    else reviewers = seats;
+  } else if (reviewers.length > 0 && reviewers.length < 3)
+    return [409, { error: "Waiting for three wallets" }];
+  else if (key === "Issue to holder" || key === "Issue to MetaMask") {
+    let recipient;
+    try {
+      recipient = getAddress(req.headers["x-holder"]);
+    } catch {
+      return [400, { error: "Invalid holder wallet." }];
+    }
+    if (
+      recipient === ZeroAddress ||
+      reviewers.includes(recipient) ||
+      s.actors.some((a) => a.address === recipient)
+    )
+      return [400, { error: "Use a separate holder wallet." }];
+    if (
+      (await s.contract.holder(voucher)) !== ZeroAddress ||
+      (await s.now()) >= (await s.contract.deadline())
+    )
+      return [409, { error: "Issuance is closed." }];
+    record(key, await mine(s.as(6).issueProtected(voucher, recipient, gas)));
+  } else if (
+    /^(Allow|Revoke) [AB]$/.test(key) &&
+    (await s.contract.holder(voucher)) !== addr(7)
+  ) {
+    const ngo = addr(key.endsWith("A") ? 1 : 2);
+    const until = Number(req.headers["x-until"]);
+    if (
+      !Number.isSafeInteger(until) ||
+      until < 0 ||
+      (until === 0) !== key.startsWith("Revoke")
+    )
+      return [400, { error: "Invalid consent expiry." }];
+    let tx;
+    try {
+      const { v, r, s: part } = Signature.from(req.headers["x-consent"]);
+      tx = await mine(s.as(9).authorizeSigned(voucher, ngo, until, v, r, part));
+    } catch {
+      return [
+        400,
+        {
+          error: "Consent rejected. Check the holder, permission and expiry.",
+        },
+      ];
+    }
+    record(key, tx);
+  } else if (key === "Dispute delivery" || key === "Confirm delivery") {
+    let receipt;
+    try {
+      const { v, r, s: part } = Signature.from(req.headers["x-delivery"]);
+      receipt = await mine(
+        s.as(9).deliverySigned(voucher, key === "Confirm delivery", v, r, part),
+      );
+    } catch {
+      return [
+        400,
+        {
+          error:
+            "Delivery decision rejected. Check the holder, receipt and deadline.",
+        },
+      ];
+    }
+    record(key, receipt);
+  } else if (key === "Sign") {
+    if (reviewers.length !== 3) return [409, { error: "No wallet round" }];
+    const ngo = await s.contract.redeemedBy(voucher);
+    const batch = await s.contract.batches(ngo);
+    if (BigInt(batch.receipt) === 0n || batch.votes >= 2n)
+      return [409, { error: "Review is not open" }];
+    if (req.headers["x-approval"]) {
+      try {
+        const sig = Signature.from(req.headers["x-approval"]);
+        const tx = await mine(
+          s.as(9).approveSigned(ngo, batch.receipt, sig.v, sig.r, sig.s),
+        );
+        const event = tx.logs
+          .map((l) => s.contract.interface.parseLog(l))
+          .find((e) => e?.name === "Approved");
+        const signer = event.args.reviewerAddress;
+        record(
+          "Wallet review " +
+            (ngo === addr(1) ? "A" : "B") +
+            " · R" +
+            (reviewers.indexOf(signer) + 1),
+          tx,
+        );
+        log[0].reviewer = signer;
+        return [200, await snapshot()];
+      } catch {
+        return [
+          400,
+          {
+            error: "Approval rejected. Check the wallet and receipt.",
+          },
+        ];
+      }
+    }
+    const raw = req.headers["x-signed"];
+    try {
+      const index = reviewers.indexOf(Transaction.from(raw).from);
+      const tx = await relayVote(s, reviewers, ngo, batch.receipt, raw);
+      record(
+        "Review " + (ngo === addr(1) ? "A" : "B") + " · R" + (index + 1),
+        tx,
+      );
+    } catch {
+      return [
+        400,
+        {
+          error: "Vote rejected. Check the signer and sealed receipt.",
+        },
+      ];
+    }
+  } else if (key === "Advance 1h") await s.advance(3601);
+  else if (key === "End review") {
+    const now = await s.now();
+    if (
+      now < (await s.contract.deadline()) ||
+      now >= (await s.contract.reviewDeadline())
+    )
+      return [
+        409,
+        {
+          error: "Close claims first and check the review window.",
+        },
+      ];
+    await s.advance(Number(await s.contract.reviewDeadline()) - now);
+  } else {
+    const digest = req.headers["x-receipt"];
+    if (/^(Seal|Review) /.test(key) && !/^0x[0-9a-f]{64}$/.test(digest || ""))
+      return [400, { error: "Select a receipt first" }];
+    const ops = actions(digest);
+    if (!Object.hasOwn(ops, key)) return [404, {}];
+    try {
+      record(key, await mine(ops[key]()));
+    } catch (e) {
+      if (e.receipt?.status !== 0) throw e;
+      record(key, e.receipt);
+    }
+  }
+  return [200, await snapshot()];
+}
+let startup;
+const server = createServer(async (req, res) => {
+  if (!ready) await startup;
+  if (!ready) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(
+      JSON.stringify({ error: "Campaign unavailable. Check the server log." }),
+    );
+  }
   res.setHeader("Cache-Control", "no-store");
   const send = (status, obj) => {
     res.writeHead(status, { "Content-Type": "application/json" });
@@ -164,13 +361,7 @@ createServer(async (req, res) => {
   };
   if (req.headers.host !== host) return send(403, {});
   if (req.url === "/rpc")
-    return reviewRpc(
-      req,
-      res,
-      s.provider,
-      s.contract.target,
-      s.contract.deploymentTransaction().hash,
-    );
+    return reviewRpc(req, res, s.provider, s.contract.target, s.deployment);
   if (req.method === "GET" && req.url === "/") {
     res.writeHead(200, { "Content-Type": "text/html;charset=utf-8" });
     return res.end(readFileSync(new URL("./index.html", import.meta.url)));
@@ -201,177 +392,30 @@ createServer(async (req, res) => {
     if (reading) await reading;
     cached = undefined;
     if (
-      req.method === "POST" &&
-      req.headers.origin === "http://" + host &&
-      req.headers["x-aidlock"] === "local"
-    ) {
-      const key = decodeURIComponent(req.url.slice(1));
-      if (
-        req.headers["x-round"] &&
-        req.headers["x-round"] !== s.contract.target
-      )
-        return send(409, { error: "Round changed" });
-      if (key === "New round") await reset();
-      else if (key === "Join") {
-        if (
-          log.length !== 1 ||
-          reviewers.length >= 3 ||
-          (await s.now()) >= (await s.contract.deadline())
-        )
-          return send(409, { error: "Join before issuance in a fresh round" });
-        let a;
-        try {
-          a = getAddress(req.headers["x-address"]);
-        } catch {
-          return send(400, { error: "Invalid reviewer address" });
-        }
-        if (a === ZeroAddress || reviewers.includes(a))
-          return send(400, { error: "Choose a distinct wallet" });
-        const seats = [...reviewers, a];
-        if (seats.length === 3) await reset(seats);
-        else reviewers = seats;
-      } else if (reviewers.length > 0 && reviewers.length < 3)
-        return send(409, { error: "Waiting for three wallets" });
-      else if (key === "Issue to holder" || key === "Issue to MetaMask") {
-        let recipient;
-        try {
-          recipient = getAddress(req.headers["x-holder"]);
-        } catch {
-          return send(400, { error: "Invalid holder wallet." });
-        }
-        if (
-          recipient === ZeroAddress ||
-          reviewers.includes(recipient) ||
-          s.actors.some((a) => a.address === recipient)
-        )
-          return send(400, { error: "Use a separate holder wallet." });
-        if (
-          (await s.contract.holder(voucher)) !== ZeroAddress ||
-          (await s.now()) >= (await s.contract.deadline())
-        )
-          return send(409, { error: "Issuance is closed." });
-        record(
-          key,
-          await mine(s.as(6).issueProtected(voucher, recipient, gas)),
-        );
-      } else if (
-        /^(Allow|Revoke) [AB]$/.test(key) &&
-        (await s.contract.holder(voucher)) !== addr(7)
-      ) {
-        const ngo = addr(key.endsWith("A") ? 1 : 2);
-        const until = Number(req.headers["x-until"]);
-        if (
-          !Number.isSafeInteger(until) ||
-          until < 0 ||
-          (until === 0) !== key.startsWith("Revoke")
-        )
-          return send(400, { error: "Invalid consent expiry." });
-        let tx;
-        try {
-          const { v, r, s: part } = Signature.from(req.headers["x-consent"]);
-          tx = await mine(
-            s.as(9).authorizeSigned(voucher, ngo, until, v, r, part),
-          );
-        } catch {
-          return send(400, {
-            error: "Consent rejected. Check the holder, permission and expiry.",
-          });
-        }
-        record(key, tx);
-      } else if (key === "Dispute delivery" || key === "Confirm delivery") {
-        let receipt;
-        try {
-          const { v, r, s: part } = Signature.from(req.headers["x-delivery"]);
-          receipt = await mine(
-            s
-              .as(9)
-              .deliverySigned(voucher, key === "Confirm delivery", v, r, part),
-          );
-        } catch {
-          return send(400, {
-            error:
-              "Delivery decision rejected. Check the holder, receipt and deadline.",
-          });
-        }
-        record(key, receipt);
-      } else if (key === "Sign") {
-        if (reviewers.length !== 3)
-          return send(409, { error: "No wallet round" });
-        const ngo = await s.contract.redeemedBy(voucher);
-        const batch = await s.contract.batches(ngo);
-        if (BigInt(batch.receipt) === 0n || batch.votes >= 2n)
-          return send(409, { error: "Review is not open" });
-        if (req.headers["x-approval"]) {
-          try {
-            const sig = Signature.from(req.headers["x-approval"]);
-            const tx = await mine(
-              s.as(9).approveSigned(ngo, batch.receipt, sig.v, sig.r, sig.s),
-            );
-            const event = tx.logs
-              .map((l) => s.contract.interface.parseLog(l))
-              .find((e) => e?.name === "Approved");
-            const signer = event.args.reviewerAddress;
-            record(
-              "Wallet review " +
-                (ngo === addr(1) ? "A" : "B") +
-                " · R" +
-                (reviewers.indexOf(signer) + 1),
-              tx,
-            );
-            log[0].reviewer = signer;
-            return send(200, await snapshot());
-          } catch {
-            return send(400, {
-              error: "Approval rejected. Check the wallet and receipt.",
-            });
-          }
-        }
-        const raw = req.headers["x-signed"];
-        try {
-          const index = reviewers.indexOf(Transaction.from(raw).from);
-          const tx = await relayVote(s, reviewers, ngo, batch.receipt, raw);
-          record(
-            "Review " + (ngo === addr(1) ? "A" : "B") + " · R" + (index + 1),
-            tx,
-          );
-        } catch {
-          return send(400, {
-            error: "Vote rejected. Check the signer and sealed receipt.",
-          });
-        }
-      } else if (key === "Advance 1h") await s.advance(3601);
-      else if (key === "End review") {
-        const now = await s.now();
-        if (
-          now < (await s.contract.deadline()) ||
-          now >= (await s.contract.reviewDeadline())
-        )
-          return send(409, {
-            error: "Close claims first and check the review window.",
-          });
-        await s.advance(Number(await s.contract.reviewDeadline()) - now);
-      } else {
-        const digest = req.headers["x-receipt"];
-        if (
-          /^(Seal|Review) /.test(key) &&
-          !/^0x[0-9a-f]{64}$/.test(digest || "")
-        )
-          return send(400, { error: "Select a receipt first" });
-        const ops = actions(digest);
-        if (!Object.hasOwn(ops, key)) return send(404, {});
-        try {
-          record(key, await mine(ops[key]()));
-        } catch (e) {
-          if (e.receipt?.status !== 0) throw e;
-          record(key, e.receipt);
-        }
-      }
-    } else return send(404, {});
-    send(200, await snapshot());
+      req.method !== "POST" ||
+      req.headers.origin !== "http://" + host ||
+      req.headers["x-aidlock"] !== "local"
+    )
+      return send(404, {});
+    if (persistent && req.headers["x-round"] !== s.contract.target)
+      return send(409, { error: "Saved campaign requires the current round." });
+    let result;
+    try {
+      result = await handleAction(req);
+    } finally {
+      await checkpoint();
+    }
+    send(...result);
   } catch (e) {
     console.error(e.message);
     send(500, { error: "Local chain error. Reload to check state." });
   } finally {
     busy = false;
   }
-}).listen(port, "127.0.0.1", () => console.log("http://" + host));
+});
+server.listen(port, "127.0.0.1", () => {
+  startup = start().catch((err) => {
+    console.error("Cannot open campaign:", err.message);
+    process.exit(1);
+  });
+});

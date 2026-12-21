@@ -133,6 +133,7 @@ small,
   letter-spacing: 1.1px;
   color: var(--muted);
 }
+.eyebrow #storage-mode { color: var(--muted); }
 .eyebrow span {
   margin: 0 6px;
   color: #8592a8;

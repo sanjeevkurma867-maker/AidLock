@@ -27,6 +27,20 @@ From the directory containing package.json run:
 
 Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
 
+## Resume a local campaign
+
+Run `npm run demo:resume` and open http://127.0.0.1:4399. Look for **Saved locally** beside the campaign name. Stop with Control-C. Run the same command with the same storage directory and port to reopen the campaign. Use the RPC URL shown under **Network setup** for that port. The ordinary `npm run dev` session stays temporary on 4398.
+
+The default directory is `~/.aidlock-local/<port>`. To select a different parent directory outside the repository, set `AIDLOCK_HOME` each time. For example, from this checkout on macOS you can run
+
+    AIDLOCK_HOME="$PWD/../.aidlock-local" npm run demo:resume
+
+The local node stores its blockchain and a checkpoint with the generated test account seed, voucher ID, reviewer addresses, activity and simulated clock offset. Keep that folder private. Use fictional data only. Temporary tab keys disappear when the tab closes. Reconnect the original external account and select the original receipt file again if needed.
+
+After a completed action, the server has written the checkpoint before replying. Startup checks the checkpoint checksum, contract build, latest block, deployment and event accounting. An interruption during a write can leave a mismatch. The server refuses to resume inconsistent state. Preserve the directory and use a different port for a fresh campaign. The checksum detects accidental damage. A local operator can still modify files. **New round** replaces saved history. The audit export cannot restore it.
+
+Run `npm run test:recovery` for an isolated forced-stop test covering reviewer enrollment, simulated expiry, a disputed claim with two votes, signed confirmation, payout and refusal of damaged state. The smoke script refuses saved sessions.
+
 ## One-tab walkthrough
 
 Issue V07 directly to use server-controlled local accounts. Follow **Show step** to find the next control. Allow both NGOs, claim at B and try a duplicate at A. Seal the one-kit sample. Switch to the altered sample to see review pause, then restore the original. Approve as R1, try an early payout, approve as R2 and pay B. Advance the clock and refund the sponsor.
@@ -74,7 +88,7 @@ A signature records the holder’s statement. It cannot establish physical deliv
 2. In a fresh campaign, open **Wallet options**, choose **Connect MetaMask**, then **Issue to this MetaMask account**. Verify the full address before confirming. The ordinary **Issue V07** demo allows payout with reviewer approval alone.
 3. Refresh the page and reconnect the same account. Check the voucher, NGO and contract in each signing prompt. If using a custom receipt, reselect the identical file to verify it. A different account cannot take over consent or delivery.
 
-Reconnection works while the server keeps the same round. A reset or server restart discards the campaign. AidLock does not store the MetaMask key or recover lost accounts.
+Reconnection works while the server keeps the same round. A reset discards the campaign. Use saved mode to retain it across server restarts. AidLock does not store the MetaMask key or recover lost accounts.
 
 ## Optional MetaMask reviewer
 
@@ -82,7 +96,7 @@ Reconnection works while the server keeps the same round. A reset or server rest
 2. Select that network, choose **Connect MetaMask** and **Register as reviewer** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
 3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer. Protected vouchers also require the holder’s delivery confirmation.
 
-The tests use a simulated wallet provider with real signatures on local Ganache. Live extension testing is pending. Account changes require reconnection. A server restart loses the round. Do not use real funds.
+The tests use a simulated wallet provider with real signatures on local Ganache. Live extension testing is pending. Account changes require reconnection. Temporary mode loses the round on restart. Do not use real funds.
 
 ## Recommended demo · one contract from redemption to payment
 
@@ -104,7 +118,7 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 ## Scope and limits
 
 - contracts/AidLock.sol implements one funded round with immutable roles, a single sealed batch per partner, and a fixed kit price. References are public. Use fictional data only. One voucher per eligible person depends on issuer checks.
-- compile.mjs compiles Solidity 0.8.30 for Shanghai. chain.mjs deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewers sign in a temporary browser tab or through MetaMask. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
+- compile.mjs compiles Solidity 0.8.30 for Shanghai. chain.mjs deploys on local Ganache with optional disk storage. In server mode, server.mjs controls all test signers. In wallet mode, reviewers sign in a temporary browser tab or through MetaMask. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
 - index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unapproved reserves can be released after review expires. Approved funds remain reserved until the NGO successfully withdraws.
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
 - AI-assisted development. Confirm event rules and network before submission. Public deployment, live extension testing, production review and real-world verification are pending.
@@ -120,7 +134,7 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 
 The checker compiles the contract locally, checks the creation transaction, replays events including distinct reviewer approvals, and compares the totals with historical contract storage and escrow. It uses only node reads. It never reads the dashboard state endpoint or asks for a key. It supports direct deployments of this exact build and up to 8,192 blocks including the deployment block. The node must support historical reads.
 
-The local server supplies the node, so an operator can still misrepresent local history. A separate trusted node for the same chain would remove this dependency. Resetting or stopping the in-memory chain makes previous local reports unverifiable. A report cannot establish physical delivery, distinct human identities or that the sender chose the intended campaign.
+The local server supplies the node, so an operator can still misrepresent local history. A separate trusted node for the same chain would remove this dependency. Resetting the chain or stopping a temporary session makes previous local reports unverifiable. In saved mode, restart with the same directory and port before checking a report. A report cannot establish physical delivery, distinct human identities or that the sender chose the intended campaign.
 
 **Privacy.** V07 is a display label. The dashboard creates a random 32-byte voucher ID for each new campaign. The compact report omits user wallets, voucher IDs, file digests and individual votes. Its contract and transaction references can still lead to public records. Use fictional data. Keep the full audit export for debugging.
 

@@ -163,6 +163,9 @@ function render(s) {
   showProgress(s);
   const { audit: a, partners: p } = s;
   el("address").textContent = s.contract;
+  el("storage-mode").textContent = s.persistent
+    ? "Saved locally"
+    : "Temporary session";
   el("network").textContent = "Local EVM · Block " + a.block;
   el("held").textContent = a.held;
   let sum = 0;
@@ -683,7 +686,9 @@ document.onclick = (e) => {
       if (
         !(await ask(
           "Start a new round?",
-          "This discards the local chain and its history. Export the audit first if you need a copy.",
+          state?.persistent
+            ? "This permanently replaces the saved campaign. Export the audit first. An export cannot restore the chain."
+            : "This discards the local chain and its history. Export the audit first if you need a copy.",
         ))
       )
         return;
