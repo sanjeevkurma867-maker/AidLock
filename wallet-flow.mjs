@@ -441,6 +441,23 @@ let state;
       state.log.filter((t) => !t.ok).map((t) => t.action),
       ["Pay A", "Claim at B"],
     );
+    const failed = state.log.filter((t) => !t.ok);
+    assert.deepEqual(
+      failed.map((t) => t.replay.reason),
+      ["holder confirmation pending", "already used"],
+    );
+    for (const row of failed) {
+      const proof = row.replay;
+      assert.equal(proof.before, row.block - 1);
+      assert.equal(proof.heldWei, "100");
+      assert.equal(proof.reservedWei, "10");
+      const header = await rpc("eth_getBlockByNumber", [
+        ethers.toQuantity(row.block),
+        false,
+      ]);
+      assert.equal(header.result.hash, proof.blockHash);
+      assert.deepEqual(header.result.transactions, [row.hash]);
+    }
     assert.deepEqual(state.balances, [0, 0, 10, 90]);
     assert.deepEqual(
       state.report.transfers.map((t) => t.amountWei),

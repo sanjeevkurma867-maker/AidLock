@@ -186,6 +186,9 @@ async function start() {
   if (showcase) {
     const { rehearse } = await import("./showcase.mjs");
     await rehearse(await snapshot(), handleAction);
+    const { explainRevert } = await import("./replay.mjs");
+    for (const entry of log.filter((row) => !row.ok))
+      entry.replay = await explainRevert(s, entry);
   }
   ready = true;
   console.log("http://" + host);

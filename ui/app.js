@@ -72,11 +72,7 @@ function activity() {
           " gas</span></span>" +
           tag(x.ok ? "Confirmed" : "Reverted", x.ok ? "good" : "bad") +
           "</summary>" +
-          (state.showcase && !x.ok
-            ? x.action === "Claim at B"
-              ? "<p>NGO A had already redeemed V07. The second claim could not reserve another 10 test wei.</p>"
-              : "<p>Two reviewers approved, but the beneficiary disputed delivery. The contract kept 10 test wei in reserve.</p>"
-            : "") +
+          (x.replay ? '<div class="replay"></div>' : "") +
           "<small>Transaction hash</small><code>" +
           x.hash +
           "</code><small>Sender</small><code>" +
@@ -86,6 +82,47 @@ function activity() {
         );
       })
       .join("") || "<p>No transactions match these filters.</p>";
+  const byHash = new Map(list.filter((x) => x.replay).map((x) => [x.hash, x]));
+  for (const box of el("log").querySelectorAll(".replay")) {
+    const entry = byHash.get(box.closest("details").dataset.hash);
+    const { reason, method, before, heldWei, reservedWei, blockHash } =
+      entry.replay;
+    const line = (tagName, text) => {
+      const node = document.createElement(tagName);
+      node.textContent = text;
+      box.append(node);
+    };
+    line(
+      "strong",
+      method === "redeem"
+        ? "NGO A had already claimed this voucher."
+        : "Payment stayed locked during the delivery dispute.",
+    );
+    line(
+      "p",
+      "Replaying " +
+        method +
+        " against block " +
+        before +
+        " returned “" +
+        reason +
+        "”.",
+    );
+    line(
+      "p",
+      "Blocks " +
+        before +
+        " → " +
+        entry.block +
+        " · Balances unchanged · " +
+        heldWei +
+        " held, " +
+        reservedWei +
+        " reserved (test wei).",
+    );
+    line("small", "Block hash");
+    line("code", blockHash);
+  }
 }
 function route() {
   view = ["activity", "evidence", "verify"].includes(location.hash.slice(1))
