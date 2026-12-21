@@ -70,7 +70,12 @@
             <button class="primary" id="verify-live">Verify current report</button>
             <label class="file"><svg class="ico"><use href="#upload" /></svg>Open JSON<input type="file" id="verify-file" accept=".json,application/json" /></label>
           </div>
-          <p class="muted">The file stays in this browser. Verification queries the local node. It cannot prove physical delivery.</p>
+          <p class="muted">Open a settlement report or a block reference. Files stay in this browser. Node checks cannot prove physical delivery.</p>
+          <div class="history-controls">
+            <label for="history-block">Balances after an action</label>
+            <select id="history-block"></select>
+            <button id="history-run">Rebuild from block</button>
+          </div>
           <details><summary>Test an altered payout</summary><p>Add 1 test wei to the reported payout in a temporary copy. Campaign funds and files stay unchanged.</p><button id="verify-altered">Check altered copy</button></details>
         </section>
         <section class="verify-result">
@@ -85,6 +90,7 @@
             <li data-check="report">Report fields and transfers</li>
           </ol>
           <div id="verified-summary" hidden></div>
+          <button id="save-rebuilt" hidden>Save rebuilt report</button>
         </section>
       </div>
       <section class="balance" id="balance" aria-label="Campaign balances">

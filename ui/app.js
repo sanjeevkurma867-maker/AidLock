@@ -203,6 +203,12 @@ function showProgress(s) {
 }
 function render(s) {
   if (state && state.contract !== s.contract) clearVerification();
+  if (
+    !state ||
+    state.contract !== s.contract ||
+    state.audit.block !== s.audit.block
+  )
+    updateHistory(s);
   state = s;
   document.body.classList.toggle("showcase", !!s.showcase);
   renderWallet(s);
@@ -473,6 +479,7 @@ function render(s) {
 }
 function lock(flag) {
   busy = flag;
+  el("history-block").disabled = flag || !state;
   document.querySelectorAll("button,input").forEach((b) => {
     if (b.closest("dialog") || b.id === "search") return;
     b.disabled =
@@ -668,6 +675,12 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.id === "history-run") return verifyInBrowser("history");
+    if (b.id === "save-rebuilt" && rebuiltReport)
+      return saveJson(
+        rebuiltReport,
+        "AidLock-settlement-" + rebuiltReport.block + ".json",
+      );
     if (b.id === "verify-live" || b.id === "verify-altered")
       return verifyInBrowser(b.id === "verify-altered" ? "altered" : "live");
     if (b.id === "reverts") {
@@ -734,22 +747,16 @@ document.onclick = (e) => {
         const { chainId, contract, deployment, block, blockHash } = payload;
         payload = { chainId, contract, deployment, block, blockHash };
       }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(payload, null, 2)], {
-          type: "application/json",
-        }),
-      );
-      a.download =
+      saveJson(
+        payload,
         (anchor
           ? "AidLock-anchor-"
           : compact
             ? "AidLock-settlement-"
             : "AidLock-block-") +
-        state.audit.block +
-        ".json";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+          state.audit.block +
+          ".json",
+      );
       return;
     }
     if (b.id === "sample") return original();
@@ -885,3 +892,13 @@ run(async () => {
   await original();
   await request();
 });
+
+function saveJson(payload, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+  );
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}

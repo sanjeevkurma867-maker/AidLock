@@ -291,6 +291,7 @@ export function createVerifier(
   }
 
   // Reconstruction never compares or certifies an uploaded report.
-  verifyReport.reconstruct = (anchor, url) => replay(anchor, url, () => {});
+  verifyReport.reconstruct = (anchor, url, progress = () => {}) =>
+    replay(anchor, url, progress);
   return verifyReport;
 }

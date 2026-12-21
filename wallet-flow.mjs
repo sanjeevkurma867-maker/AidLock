@@ -463,6 +463,64 @@ let state;
       state.report.transfers.map((t) => t.amountWei),
       ["10", "90"],
     );
+    const { readEvidence, historicalReference } = new Function(
+      readFileSync("ui/history.js", "utf8") +
+        "\nreturn {readEvidence,historicalReference}",
+    )();
+    const { chainId, contract, deployment, block, blockHash } = state.report;
+    const anchor = { chainId, contract, deployment, block, blockHash };
+    assert.equal(readEvidence(anchor, state).reference, true);
+    assert.equal(readEvidence(state.report, state).reference, false);
+    assert.throws(
+      () => readEvidence({ ...anchor, paid: 99 }, state),
+      /five-field/,
+    );
+    assert.throws(
+      () => readEvidence({ ...anchor, chainId: "1" }, state),
+      /network/,
+    );
+    assert.throws(
+      () => readEvidence({ ...anchor, deployment: id("other") }, state),
+      /campaign/,
+    );
+    const endpoint = origin + "/rpc";
+    await assert.rejects(
+      historicalReference(state, 0, endpoint),
+      /Select an action/,
+    );
+    for (const row of state.log) {
+      const { report } = await historicalReference(state, row.block, endpoint);
+      const stages = [];
+      const reconstructed = await verifyReport.reconstruct(
+        report,
+        endpoint,
+        (k) => stages.push(k),
+      );
+      assert.deepEqual(stages, ["block", "deployment", "events", "escrow"]);
+      const paid = state.log.find((x) => x.action === "Pay A" && x.ok).block;
+      const claim = state.log.find(
+        (x) => x.action === "Claim at A" && x.ok,
+      ).block;
+      const expected =
+        row.block < claim
+          ? [100, 0, 0, 0]
+          : row.block < paid
+            ? [90, 10, 0, 0]
+            : row.block < block
+              ? [90, 0, 10, 0]
+              : [0, 0, 10, 90];
+      assert.deepEqual(
+        Object.values(reconstructed.balancesWei).map(Number),
+        expected,
+      );
+      assert.equal(Number(reconstructed.heldWei), expected[0] + expected[1]);
+      if (row.block === block) assert.deepEqual(reconstructed, state.report);
+    }
+    console.log(
+      "PASS: rebuilt escrow at all " +
+        state.log.length +
+        " rehearsal actions, rejected mixed and foreign references",
+    );
     const progress = [];
     await verifyReport(state.report, origin + "/rpc", (stage) =>
       progress.push(stage),

@@ -18,6 +18,8 @@ writeFileSync(
         "\n" +
         makeReport.toString() +
         "\n" +
+        read("history.js") +
+        "\n" +
         read("verify.js") +
         "\n" +
         read("external.js") +

@@ -137,6 +137,22 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
 - AI-assisted development. Confirm event rules and network before submission. Public deployment, live extension testing, production review and real-world verification are pending.
 
+## Follow a dispute through the ledger
+
+On **Verify**, choose an action in **Balances after an action** and click **Rebuild from block**. Use the action names because block numbers can vary across campaigns. The browser reads the selected block hash, replays events and checks escrow at that height. **Save rebuilt report** exports the reconstructed result for a later comparison.
+
+| Look for this action in the rehearsal | Available | Reserved | Paid | Refunded | Held |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Claim at A | 90 | 10 | 0 | 0 | 100 |
+| Claim at B (blocked) | 90 | 10 | 0 | 0 | 100 |
+| Pay A (blocked) | 90 | 10 | 0 | 0 | 100 |
+| Pay A | 90 | 0 | 10 | 0 | 90 |
+| Refund | 0 | 0 | 10 | 90 | 0 |
+
+All amounts are test wei. Held is available plus reserved. The rehearsal checks that each failed transaction was alone in its block, checks its receipt, compares balances before and after, then calls the same method against the parent block. The explanation comes from that historical call. A failed transaction receipt alone does not contain a reason.
+
+**Open JSON** accepts either a five-field block reference or a complete settlement report from the same deployment. Rebuilding a reference performs four checks. Comparing a report adds a fifth check for the reported fields and transfers. A match at an earlier block does not describe subsequent payments.
+
 ## Rebuild the settlement from a block reference
 
 Under **Ledger check**, choose **Save block reference**. The five fields identify a chain, contract, deployment transaction, block number and block hash. The reference contains no balances or transfer totals. An auditor can reconstruct the report without using the dashboard’s accounting. Confirm the expected contract and block with the campaign operator.

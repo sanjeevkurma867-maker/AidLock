@@ -1,4 +1,27 @@
+let rebuiltReport;
+function updateHistory(s) {
+  const picker = el("history-block");
+  const previous = state?.contract === s.contract ? picker.value : "";
+  picker.replaceChildren(
+    ...s.log.map(
+      (row) =>
+        new Option(
+          "Block " +
+            row.block +
+            " · " +
+            row.action +
+            (row.ok ? "" : " (blocked)"),
+          String(row.block),
+        ),
+    ),
+  );
+  if (previous && s.log.some((row) => String(row.block) === previous))
+    picker.value = previous;
+}
 function clearVerification() {
+  rebuiltReport = undefined;
+  el("save-rebuilt").hidden = true;
+  el("verify-steps").lastElementChild.hidden = false;
   for (const item of el("verify-steps").children)
     item.removeAttribute("data-status");
   el("verified-summary").hidden = true;
@@ -24,7 +47,18 @@ async function verifyInBrowser(mode, file) {
   try {
     const current = await snapshot();
     if (!current.report) throw Error("Campaign audit unavailable.");
-    let report = current.report;
+    let report = current.report,
+      reference = false;
+    if (mode === "history") {
+      if (current.contract !== state?.contract)
+        throw Error("Campaign changed. Refresh before rebuilding.");
+      ({ report, reference } = await historicalReference(
+        current,
+        Number(el("history-block").value),
+        location.origin + "/rpc",
+      ));
+      el("verify-source").textContent = "Rebuilt from block " + report.block;
+    }
     if (mode === "file") {
       if (!file.size || file.size > 262144)
         throw Error("Choose a settlement JSON file up to 256 KB.");
@@ -33,14 +67,9 @@ async function verifyInBrowser(mode, file) {
       } catch {
         throw Error("This file is not valid JSON.");
       }
-      if (report?.schema !== "aidlock/settlement-v1")
-        throw Error("Choose a settlement report, not a full audit export.");
-      if (
-        report.contract !== current.contract ||
-        report.deployment !== current.report.deployment
-      )
-        throw Error("This report belongs to a different campaign.");
+      ({ report, reference } = readEvidence(report, current));
     }
+    steps.at(-1).hidden = reference;
     if (mode === "altered") {
       report = structuredClone(report);
       report.balancesWei.paid = String(BigInt(report.balancesWei.paid) + 1n);
@@ -50,26 +79,37 @@ async function verifyInBrowser(mode, file) {
       localArtifact,
       makeReport,
     );
-    const matched = await verify(report, location.origin + "/rpc", (step) => {
+    const check = reference ? verify.reconstruct : verify;
+    const matched = await check(report, location.origin + "/rpc", (step) => {
       steps.find((item) => item.dataset.check === step).dataset.status = "pass";
     });
     const latest = await snapshot();
     if (latest.contract !== matched.contract)
       throw Error("Campaign changed. Check again.");
-    title.textContent = "Report matches block " + matched.block;
+    title.textContent =
+      (reference ? "Rebuilt from block " : "Report matches block ") +
+      matched.block;
     title.className = "matched";
     detail.textContent =
-      latest.audit.block === matched.block
-        ? "All five checks passed against this local node."
-        : "Historical match. The campaign is now at block " +
-          latest.audit.block +
-          ".";
+      (reference
+        ? "Balances calculated from node records. No report was supplied for comparison."
+        : "All five checks passed against this local node.") +
+      (latest.audit.block !== matched.block
+        ? " Latest block " + latest.audit.block + "."
+        : "");
+    if (reference) {
+      rebuiltReport = matched;
+      el("save-rebuilt").hidden = false;
+    }
     const summary = el("verified-summary");
     summary.replaceChildren();
     for (const [label, value] of [
+      ["Available", matched.balancesWei.available],
+      ["Reserved", matched.balancesWei.reserved],
       ["Paid", matched.balancesWei.paid],
       ["Refunded", matched.balancesWei.refunded],
       ["Held", matched.heldWei],
+      ["Deposit", matched.depositWei],
     ]) {
       const cell = document.createElement("div"),
         amount = document.createElement("b");
@@ -82,7 +122,7 @@ async function verifyInBrowser(mode, file) {
     summary.append(hash);
     summary.hidden = false;
   } catch (e) {
-    const pending = steps.find((item) => !item.dataset.status);
+    const pending = steps.find((item) => !item.hidden && !item.dataset.status);
     if (pending) pending.dataset.status = "fail";
     title.textContent =
       mode === "altered" &&
@@ -90,7 +130,9 @@ async function verifyInBrowser(mode, file) {
         ? "Altered payout detected"
         : "Report not verified";
     title.className = "unmatched";
-    detail.textContent = e.message.slice(0, 200);
+    detail.textContent = String(
+      e.message || "Could not read this block.",
+    ).slice(0, 200);
   }
 }
 document.getElementById("verify-file").onchange = (e) => {
@@ -98,3 +140,5 @@ document.getElementById("verify-file").onchange = (e) => {
   e.target.value = "";
   if (file) run(() => verifyInBrowser("file", file));
 };
+
+document.getElementById("history-block").onchange = clearVerification;
