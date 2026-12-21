@@ -88,6 +88,7 @@ async function snapshot() {
         until,
         nonce: String(await c.consentNonce(voucher, addr(i))),
         won: winner === addr(i),
+        delivery: winner === addr(i) ? Number(await c.delivery(voucher)) : 0,
         receipt: b.receipt,
         sealed: BigInt(b.receipt) !== 0n,
         reviewers: await Promise.all(
@@ -210,7 +211,7 @@ createServer(async (req, res) => {
           (await s.now()) >= (await s.contract.deadline())
         )
           return send(409, { error: "Issuance is closed." });
-        record(key, await mine(s.as(6).issue(voucher, recipient, gas)));
+        record(key, await mine(s.as(6).issueProtected(voucher, recipient, gas)));
       } else if (
         /^(Allow|Revoke) [AB]$/.test(key) &&
         (await s.contract.holder(voucher)) !== addr(7)
@@ -235,6 +236,13 @@ createServer(async (req, res) => {
           });
         }
         record(key, tx);
+      } else if (key === "Dispute delivery" || key === "Confirm delivery") {
+        let receipt;
+        try {
+          const {v,r,s:part}=Signature.from(req.headers["x-delivery"]);
+          receipt=await mine(s.as(9).deliverySigned(voucher,key==="Confirm delivery",v,r,part));
+        }catch{return send(400,{error:"Delivery decision rejected. Check the holder, receipt and deadline."});}
+        record(key,receipt);
       } else if (key === "Sign") {
         if (reviewers.length !== 3)
           return send(409, { error: "No wallet round" });

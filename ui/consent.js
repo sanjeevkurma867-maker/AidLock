@@ -46,3 +46,41 @@ async function signConsent(signer, round, op) {
     "X-Consent": await signer.signTypedData(domain, types, message),
   };
 }
+
+async function signDelivery(signer, round, received, selected) {
+  const partner = round.partners.find((p) => p.won);
+  if (
+    !signer ||
+    signer.address !== round.holderWallet ||
+    !partner ||
+    round.reviewClosed ||
+    round.audit.chainId !== "1337" ||
+    !(partner.delivery === 1 || (received && partner.delivery === 2))
+  )
+    throw Error("Check the holder tab and delivery status.");
+  if (received && (!partner.sealed || partner.receipt !== selected))
+    throw Error("Select the sealed receipt before confirming delivery.");
+  const domain = {
+    name: "AidLock Delivery",
+    version: "1",
+    chainId: 1337,
+    verifyingContract: round.contract,
+  };
+  const types = {
+    Delivery: [
+      { name: "voucher", type: "bytes32" },
+      { name: "ngo", type: "address" },
+      { name: "receipt", type: "bytes32" },
+      { name: "received", type: "bool" },
+      { name: "prior", type: "uint8" },
+    ],
+  };
+  const message = {
+    voucher: round.voucher,
+    ngo: partner.address,
+    receipt: received ? partner.receipt : "0x" + "0".repeat(64),
+    received,
+    prior: partner.delivery,
+  };
+  return { "X-Delivery": await signer.signTypedData(domain, types, message) };
+}

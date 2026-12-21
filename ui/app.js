@@ -113,7 +113,11 @@ function showProgress(s) {
   el("jump").dataset.target = target;
   el("jump").textContent = target === "audit" ? "View ledger ↓" : "Show step ↓";
   const expired = s.closed && !s.partners.some((p) => p.won);
-  const lapsed = s.reviewClosed && s.partners.some((p) => p.won && p.votes < 2);
+  const lapsed =
+    s.reviewClosed &&
+    s.partners.some(
+      (p) => p.won && (p.votes < 2 || [1, 2].includes(p.delivery)),
+    );
   const current = rows.findIndex(
     (row, i) => !row.done && (!expired || i === 5) && (!lapsed || i >= 4),
   );
@@ -188,7 +192,8 @@ function render(s) {
   const i = p.findIndex((x) => x.won),
     w = p[i],
     ngo = "AB"[i];
-  const lapsed = w && s.reviewClosed && w.votes < 2;
+  const waiting = [1, 2].includes(w?.delivery);
+  const lapsed = w && s.reviewClosed && (w.votes < 2 || waiting);
   el("status").innerHTML = lapsed
     ? tag(w.released ? "Released" : "Review expired")
     : tag(
@@ -269,6 +274,40 @@ function render(s) {
   el("sealed").innerHTML = w?.sealed
     ? "<small>Sealed digest</small><code>" + w.receipt + "</code>"
     : "";
+  const delivery = el("delivery");
+  delivery.replaceChildren();
+  if (w?.delivery) {
+    const status = document.createElement("p");
+    status.textContent =
+      w.delivery === 3
+        ? "Holder confirmed delivery against the sealed receipt."
+        : lapsed
+          ? "No delivery confirmation before the cutoff."
+          : (w.delivery === 2
+              ? "Delivery disputed. "
+              : "Waiting for delivery confirmation. ") +
+            "Payment stays locked until the holder confirms receipt and two reviewers approve." +
+            (controlsHolder ? "" : " Use the original holder tab.");
+    delivery.append(status);
+    if (controlsHolder && waiting && !lapsed) {
+      const actions = document.createElement("div");
+      actions.className = "buttons";
+      actions.innerHTML =
+        (w.delivery === 1
+          ? btn("Dispute delivery", "Report missing delivery")
+          : "") +
+        (matches
+          ? btn(
+              "Confirm delivery",
+              w.delivery === 2
+                ? "Resolve and confirm delivery"
+                : "Confirm delivery",
+              true,
+            )
+          : "");
+      delivery.append(actions);
+    }
+  }
   el("review").innerHTML = lapsed
     ? "Approval window closed. No payment was authorized."
     : !w
@@ -295,7 +334,7 @@ function render(s) {
                     .join("")
               : "Review paused") +
           "</div>" +
-          (mismatch && !w.settled
+          ((mismatch || waiting) && !w.settled
             ? ""
             : btn(
                 "Pay " + ngo,
@@ -339,16 +378,19 @@ function render(s) {
       ? "Unreserved funds are ready to refund."
       : "No funds available for refund."
     : "Advance the local clock to close claims and test the sponsor refund.";
-  const pending = w && !w.released && w.votes < 2 && s.reviewDeadline;
+  const pending =
+    w && !w.released && (w.votes < 2 || waiting) && s.reviewDeadline;
   const recovery = el("recovery");
   recovery.replaceChildren();
   if (pending) {
     const note = document.createElement("p");
     note.textContent = lapsed
-      ? "The batch missed the two-approval threshold. Release " +
+      ? "The payout requirements were not met. Release " +
         w.amount +
         " test wei to the refundable balance before refunding the sponsor."
-      : "Two approvals required by " +
+      : (waiting
+          ? "Holder confirmation and two approvals required by "
+          : "Two approvals required by ") +
         new Date(s.reviewDeadline * 1000).toLocaleString("en-IN", {
           timeZone: "Asia/Kolkata",
         }) +
@@ -637,10 +679,26 @@ document.onclick = (e) => {
     }
     const op = b.dataset.op;
     if (
+      op === "Dispute delivery" &&
+      !(await ask(
+        "Report a missing kit?",
+        "The dispute is public. Payment stays locked. You can confirm delivery later if the kit arrives before the deadline.",
+      ))
+    )
+      return;
+    if (
+      op === "Confirm delivery" &&
+      !(await ask(
+        "Did you receive the kit?",
+        "Confirm only after receiving it and checking the sealed receipt. This decision is final. Two reviewers must also approve.",
+      ))
+    )
+      return;
+    if (
       op === "Issue to holder" &&
       !(await ask(
         "Issue V07 to this tab?",
-        "A temporary wallet in this tab will control beneficiary consent. Refreshing or closing it loses access. Use fictional data only.",
+        "This tab must sign consent and confirm delivery before payout. Refreshing or closing it loses access. Use fictional data only.",
       ))
     )
       return;
@@ -679,7 +737,7 @@ document.onclick = (e) => {
       op === "End review" &&
       !(await ask(
         "End the review period?",
-        "This advances the local clock to the cutoff. Batches with fewer than two approvals will no longer qualify for payment.",
+        "This advances the local clock to the cutoff. Unconfirmed deliveries and batches with fewer than two approvals will no longer qualify for payment.",
       ))
     )
       return;

@@ -1,6 +1,6 @@
 # AidLock | One voucher, one payout
 
-A local Solidity prototype for two NGOs sharing a food voucher programme. A voucher reserves exactly 10 test wei for one NGO. Two distinct reviewers must approve the same sealed receipt before withdrawal. Inspect local transaction hashes and balances from the browser.
+A local Solidity prototype for two NGOs sharing a food voucher programme. A voucher reserves exactly 10 test wei for one NGO. Two distinct reviewers must approve the same sealed receipt before withdrawal. A protected voucher also requires the beneficiary to sign for delivery. Inspect local transaction hashes and balances from the browser.
 
 ## Project progress
 
@@ -41,7 +41,7 @@ Use a fresh local campaign. Issue V07, allow B, claim at B and seal the sample. 
 2. Choose **Release expired reserve**. Any account can trigger this accounting change. The contract moves 10 from reserved to available and emits `ReserveReleased`. The caller receives nothing.
 3. Choose **Refund sponsor** again. Inspect both refunds under Activity. The totals should be 100 refunded, 0 paid and 0 held. V07 stays used.
 
-The 24-hour grace period is a prototype policy. Two distinct votes before the cutoff preserve payout rights indefinitely. Neither the sponsor nor a third party can release that approved reserve. An approved NGO that cannot receive a transfer still needs a working withdrawal path. A missed approval window may also leave a genuine delivery unpaid. A real programme would need an agreed review period and dispute process.
+The 24-hour grace period is a prototype policy. Two distinct votes before the cutoff protect the standard voucher payout. Protected vouchers also require a delivery confirmation before the cutoff. An approved NGO that cannot receive a transfer still needs a working withdrawal path. A missed approval window may also leave a genuine delivery unpaid. A real programme would need an agreed review period and dispute process.
 
 ## Let the beneficiary control consent
 
@@ -49,17 +49,30 @@ Open **Wallet options** before issuing V07. Choose **Issue to a temporary holder
 
 1. Allow NGO A and NGO B from the holder tab. Each permission lasts up to ten minutes, capped at campaign closure.
 2. Open the dashboard in a second tab. It can play the NGO role, but only the original holder tab can change permissions. Revoke A from the holder tab. Wait for confirmation before attempting a claim at B.
-3. Redeem at B. Check Activity for the consent changes and successful redemption. Download the settlement report after payment. The checker compares the claim block time with the latest permission for that voucher and NGO.
+3. Redeem at B. Check Activity for the consent changes and successful redemption. Continue with the delivery walkthrough below and download the settlement report after settlement. The checker compares the claim block time with the latest permission for that voucher and NGO.
 
 The holder signs EIP-712 data containing the voucher, NGO, expiry and a per-NGO sequence number. The domain binds the signature to the network and contract. The relay pays test gas. Both direct and signed permission changes advance the sequence. Replaying a confirmed or superseded grant fails. Revocation must reach the chain before redemption. It cannot reverse a completed claim.
 
 The temporary wallet is lost on refresh. The server still hosts the browser code, issues vouchers and controls the local network. This demonstrates separate signing keys without proving independent people or hiding on-chain addresses.
 
+## Demonstrate a disputed delivery
+
+Use **Issue to a temporary holder wallet** as described above. The ordinary **Issue V07** path demonstrates reviewer-only settlement. Keep the holder tab open during the entire test.
+
+1. After a claim, use **Report missing delivery** in the holder tab. The holder can do this even before the NGO seals a receipt. The event is public. Do not put personal information on chain.
+2. Seal the sample receipt and approve it with two distinct reviewers. Payment remains locked. A signature created before the dispute cannot clear it.
+3. If the fictional kit arrives, compare the receipt and select **Resolve and confirm delivery**. The holder signs the current dispute state and the sealed receipt. This is final. The NGO can now withdraw once.
+4. To demonstrate the other outcome, run a separate round and leave the dispute unresolved. In Settlement, advance one hour and refund 90 test wei. Skip to the review deadline, release the expired reserve and refund the remaining 10. Inspect both refunds in Activity and verify the downloaded report.
+
+The prototype treats silence as missing confirmation. The cutoff is 24 hours after claims close. For a batch with two approvals, only unconfirmed units become refundable. The remaining units can be paid after release. Without two approvals the entire batch expires. The dashboard shows one voucher, while the contract tests cover mixed batches.
+
+A signature records the holder’s statement. It cannot establish physical delivery. There is no independent arbitrator, lost-key recovery or replacement voucher. Losing the holder tab before confirmation can therefore leave a legitimate delivery unpaid. Use fictional data and local test funds only.
+
 ## Optional MetaMask reviewer
 
 1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Open **Wallet options**, choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
 2. Select that network, choose **Connect MetaMask** and **Register connected wallet** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
-3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer to unlock payout.
+3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer. Protected vouchers also require the holder’s delivery confirmation.
 
 The tests use a simulated wallet provider with real signatures on local Ganache. Live extension testing is pending. Account changes require reconnection. A server restart loses the round. Do not use real funds.
 

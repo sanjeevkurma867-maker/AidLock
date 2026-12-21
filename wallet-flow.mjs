@@ -178,6 +178,29 @@ try {
   await verify(beforePayment);
   assert.equal(state.log[0].reviewer, seats[0].address);
   assert.notEqual(state.log[0].sender, seats[0].address);
+  const signDelivery = new Function(
+    readFileSync("ui/consent.js", "utf8") + ";return signDelivery",
+  )();
+  const decision = (received) => signDelivery(holder, state, received, digest);
+  const oldConfirmation = await decision(true);
+  await post("Pay B");
+  assert.equal(state.log[0].ok, false);
+  const dispute = await decision(false);
+  await post("Confirm delivery", dispute, 400);
+  await post("Dispute delivery", dispute);
+  await post("Dispute delivery", dispute, 400);
+  await post("Confirm delivery", oldConfirmation, 400);
+  await post("Pay B");
+  assert.equal(state.log[0].ok, false);
+  assert.deepEqual(state.balances, [90, 10, 0, 0]);
+  await verify(state.report);
+  await post("Confirm delivery", await decision(true));
+  await post("Dispute delivery", dispute, 400);
+  assert.equal(state.report.counts.DeliveryConfirmed, 1);
+  assert.equal(state.report.counts.DeliveryDisputed, 1);
+  console.log(
+    "PASS: dispute freezes a quorum-approved payment until fresh holder confirmation",
+  );
   await post("Pay B");
   assert.equal(state.log[0].ok, true);
   assert.deepEqual(state.balances, [90, 0, 10, 0]);
@@ -226,6 +249,37 @@ try {
   console.log(
     "PASS: wallet register, duplicate, bypass, altered receipt, replay, threshold, payout and refund",
   );
+
+  // Independent second round: the beneficiary never receives the kit.
+  await post("New round");
+  await post("Issue to holder", {"x-holder": holder.address});
+  await post("Allow A", await consent("Allow A"));
+  await post("Claim at A");
+  await post("Dispute delivery", await decision(false));
+  await post("Seal A");
+  await post("Review A · R1");
+  await post("Review A · R2");
+  assert.equal(state.partners[0].votes, 2);
+  const lateConfirmation = await decision(true);
+  await post("Pay A");
+  assert.equal(state.log[0].ok, false);
+  await post("Advance 1h");
+  await post("Refund");
+  assert.deepEqual(state.balances,[0,10,0,90]);
+  await post("End review");
+  await post("Confirm delivery",lateConfirmation,400);
+  await post("Release A");
+  assert.deepEqual(state.balances,[10,0,0,90]);
+  await post("Refund");
+  assert.deepEqual(state.balances,[0,0,0,100]);
+  await post("Pay A");
+  assert.equal(state.log[0].ok,false);
+  assert.equal(state.report.counts.DeliveryConfirmed,0);
+  assert.equal(state.report.counts.DeliveryDisputed,1);
+  assert.equal(state.report.counts.Paid,0);
+  assert.equal(state.report.counts.ReserveReleased,1);
+  await verify(state.report);
+  console.log("PASS: dispute before sealing, two votes, no delivery, full refund and verified report");
 } finally {
   child.kill();
 }

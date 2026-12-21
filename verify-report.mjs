@@ -83,6 +83,8 @@ export async function verifyReport(report, url) {
     batches = new Map(),
     claimed = new Set(),
     issued = new Set(),
+    required = new Set(),
+    disputed = new Set(),
     permissions = new Map(),
     times = new Map();
   let available = deposit,
@@ -102,7 +104,11 @@ export async function verifyReport(report, url) {
       );
       const { name: event, args: f } = abi.parseLog(log);
       const amount = f.amount;
-      const b = batches.get(f.ngo) ?? { sum: 0n, votes: new Set() };
+      const b = batches.get(f.ngo) ?? {
+        sum: 0n,
+        votes: new Set(),
+        pending: new Set(),
+      };
       history.push({
         event,
         hash: log.transactionHash,
@@ -111,6 +117,29 @@ export async function verifyReport(report, url) {
       if (event === "Issued") {
         check(!issued.has(f.voucher), "Repeated issuance");
         issued.add(f.voucher);
+      } else if (event === "DeliveryRequired") {
+        check(
+          issued.has(f.voucher) &&
+            !required.has(f.voucher) &&
+            !claimed.has(f.voucher),
+          "Invalid protection",
+        );
+        required.add(f.voucher);
+      } else if (
+        event === "DeliveryConfirmed" ||
+        event === "DeliveryDisputed"
+      ) {
+        check(
+          b.pending.has(f.voucher) && !b.closed && !b.released,
+          "Invalid delivery state",
+        );
+        if (event === "DeliveryConfirmed") {
+          check(b.seal === f.receipt, "Wrong delivery receipt");
+          b.pending.delete(f.voucher);
+        } else {
+          check(!disputed.has(f.voucher), "Repeated dispute");
+          disputed.add(f.voucher);
+        }
       } else if (event === "Consent") {
         check(
           issued.has(f.voucher) &&
@@ -143,6 +172,7 @@ export async function verifyReport(report, url) {
           "Invalid claim",
         );
         claimed.add(f.voucher);
+        if (required.has(f.voucher)) b.pending.add(f.voucher);
         b.sum += amount;
         batches.set(f.ngo, b);
         available -= amount;
@@ -162,18 +192,40 @@ export async function verifyReport(report, url) {
           "Invalid vote",
         );
         b.votes.add(f.reviewerAddress);
-      } else if (event === "Paid" || event === "ReserveReleased") {
+      } else if (event === "Paid") {
         check(
           !b.closed &&
-            b.sum === amount &&
             amount > 0n &&
-            (event === "Paid") === b.votes.size >= 2,
+            amount === b.sum &&
+            b.votes.size >= 2 &&
+            !b.pending.size,
           "Settlement lacks authorization",
         );
         b.closed = true;
         reserved -= amount;
-        if (event === "Paid") paid += amount;
-        else available += amount;
+        paid += amount;
+      } else if (event === "ReserveReleased") {
+        const expected =
+          b.votes.size < 2 ? b.sum : BigInt(b.pending.size) * price;
+        const blockHeader = await rpc(
+          "eth_getBlockByNumber",
+          log.blockNumber,
+          false,
+        );
+        check(
+          blockHeader.hash === log.blockHash &&
+            BigInt(blockHeader.timestamp) >= end + 86400n,
+          "Early release",
+        );
+        check(
+          !b.closed && !b.released && amount > 0n && amount === expected,
+          "Invalid release",
+        );
+        b.released = true;
+        b.sum -= amount;
+        b.pending.clear();
+        reserved -= amount;
+        available += amount;
       } else if (event === "Refunded") {
         check(amount > 0n && amount === available, "Unexpected refund");
         available -= amount;

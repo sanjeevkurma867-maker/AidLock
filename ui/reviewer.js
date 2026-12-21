@@ -10,12 +10,16 @@ function reviewDecision(state, selected) {
     ['Two distinct approvals', Boolean(batch && batch.votes >= 2)],
     ['Ledger reconciled', state.audit.warnings.length === 0]
   ];
-  if (batch && state.reviewClosed && batch.votes < 2) {
+  const waiting=[1,2].includes(batch?.delivery);
+  if(batch?.delivery)checks.push(["Holder confirmed delivery",batch.delivery===3]);
+  if (batch && state.reviewClosed && (waiting || batch.votes < 2)) {
     return {checks, title: 'NGO ' + names[index] + ' · V07', votes: batch.reviewers,
       verdict: batch.released ? 'Reserve released' : 'Review expired',
       next: batch.released ? 'Review closed without a payout. Check Activity for the release.' :
         'The approval deadline passed. Open Settlement to release the reserve.'};
   }
+  if(waiting) return {checks,title:"NGO "+names[index]+" · V07",votes:batch.reviewers,
+    verdict:"Pending",next:batch.delivery===2?"Delivery disputed. Payout is blocked.":"Waiting for the holder to confirm delivery."};
   const missing = checks.findIndex(row => !row[1]);
   const message = [
     'Return to Overview to redeem V07.',

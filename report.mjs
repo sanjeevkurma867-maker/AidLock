@@ -21,6 +21,9 @@ export function makeReport(contract, deployment, blockHash, ledger) {
       [
         "Issued",
         "Redeemed",
+        "DeliveryRequired",
+        "DeliveryDisputed",
+        "DeliveryConfirmed",
         "Sealed",
         "Approved",
         "Paid",

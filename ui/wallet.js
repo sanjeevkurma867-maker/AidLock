@@ -91,6 +91,8 @@ function voteControls(s, w) {
     : btn("Sign", "Sign as R" + (seat + 1), true);
 }
 async function walletHeaders(op) {
+  if (op === "Dispute delivery" || op === "Confirm delivery")
+    return signDelivery(holderSigner, state, op === "Confirm delivery", digest);
   if (op === "Issue to holder") {
     const { Wallet } = await import("/ethers.js");
     holderSigner = Wallet.createRandom();

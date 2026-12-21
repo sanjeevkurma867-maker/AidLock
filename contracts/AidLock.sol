@@ -15,6 +15,13 @@ contract AidLock {
     uint256 public refunded;
 
     struct Batch { uint256 amount; bytes32 receipt; uint8 votes; bool settled; bool released; }
+    enum Delivery { Standard, Awaiting, Disputed, Confirmed }
+    mapping(bytes32 => Delivery) public delivery;
+    // Gross sealed amounts stay immutable. Track outstanding protected units separately.
+    mapping(address => uint256) public unconfirmed;
+    event DeliveryRequired(bytes32 indexed voucher);
+    event DeliveryDisputed(bytes32 indexed voucher, address indexed ngo);
+    event DeliveryConfirmed(bytes32 indexed voucher, address indexed ngo, bytes32 receipt);
     mapping(address => bool) public partner;
     mapping(address => bool) public reviewer;
     mapping(bytes32 => address) public holder;
@@ -49,11 +56,17 @@ contract AidLock {
         deposit=available=msg.value;
     }
 
-    function issue(bytes32 id, address recipient) external {
+    function issue(bytes32 id, address recipient) public {
         require(msg.sender==issuer && block.timestamp<deadline, "issuer or deadline");
         require(id!=0 && holder[id]==address(0) && recipient!=address(0), "invalid voucher");
         holder[id]=recipient;
         emit Issued(id,recipient);
+    }
+
+    function issueProtected(bytes32 id, address recipient) external {
+        issue(id, recipient);
+        delivery[id] = Delivery.Awaiting;
+        emit DeliveryRequired(id);
     }
 
     // Setting until to zero revokes consent before redemption.
@@ -94,7 +107,36 @@ contract AidLock {
         available-=price;
         reserved+=price;
         b.amount+=price;
+        if (delivery[id] == Delivery.Awaiting) unconfirmed[msg.sender] += price;
         emit Redeemed(id,msg.sender,price);
+    }
+
+    // A dispute needs no receipt. Confirmation binds to the sealed receipt.
+    // Including the prior state invalidates pending confirmations when a dispute opens.
+    function deliverySigned(bytes32 id, bool received, uint8 v, bytes32 r, bytes32 s) external {
+        address ngo = redeemedBy[id];
+        Delivery prior = delivery[id];
+        require(ngo != address(0) && block.timestamp < reviewDeadline, "delivery closed");
+        require(prior == Delivery.Awaiting || (received && prior == Delivery.Disputed), "invalid transition");
+        bytes32 evidence = received ? batches[ngo].receipt : bytes32(0);
+        require(!received || evidence != 0, "seal first");
+        bytes32 domain = keccak256(abi.encode(
+            keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+            keccak256("AidLock Delivery"), keccak256("1"), block.chainid, address(this)
+        ));
+        bytes32 message = keccak256(abi.encode(
+            keccak256("Delivery(bytes32 voucher,address ngo,bytes32 receipt,bool received,uint8 prior)"),
+            id, ngo, evidence, received, uint8(prior)
+        ));
+        require(ecrecover(keccak256(abi.encodePacked(hex"1901", domain, message)), v, r, s) == holder[id], "holder only");
+        if (received) {
+            delivery[id] = Delivery.Confirmed;
+            unconfirmed[ngo] -= price;
+            emit DeliveryConfirmed(id, ngo, evidence);
+        } else {
+            delivery[id] = Delivery.Disputed;
+            emit DeliveryDisputed(id, ngo);
+        }
     }
 
     function seal(bytes32 receipt) external {
@@ -136,11 +178,15 @@ contract AidLock {
     function withdraw() external {
         Batch storage b=batches[msg.sender];
         require(b.votes>=2 && !b.settled, "not payable");
+        uint256 held = unconfirmed[msg.sender];
+        require(held == 0 || b.released, "holder confirmation pending");
+        uint256 payout = b.amount - held;
+        require(payout > 0, "no confirmed funds");
         b.settled=true;
-        reserved-=b.amount;
-        paid+=b.amount;
-        emit Paid(msg.sender,b.amount);
-        (bool ok,)=msg.sender.call{value:b.amount}("");
+        reserved-=payout;
+        paid+=payout;
+        emit Paid(msg.sender,payout);
+        (bool ok,)=msg.sender.call{value:payout}("");
         require(ok,"transfer failed");
     }
 
@@ -149,11 +195,12 @@ contract AidLock {
     function releaseExpired(address ngo) external {
         Batch storage b = batches[ngo];
         require(block.timestamp >= reviewDeadline, "review open");
-        require(b.amount > 0 && b.votes < 2 && !b.released && !b.settled, "not releasable");
+        uint256 amount = b.votes < 2 ? b.amount : unconfirmed[ngo];
+        require(amount > 0 && !b.released && !b.settled, "not releasable");
         b.released = true;
-        reserved -= b.amount;
-        available += b.amount;
-        emit ReserveReleased(ngo, b.amount);
+        reserved -= amount;
+        available += amount;
+        emit ReserveReleased(ngo, amount);
     }
 
     function refund() external {

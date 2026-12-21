@@ -46,3 +46,12 @@ test('Review expiry distinguishes a missed threshold from a protected payout',()
  partner.votes=2
  assert.equal(read(),'Ready for payout')
 })
+
+test("Two approvals cannot override missing delivery",()=>{
+ const partner={won:true,sealed:true,receipt:'ok',votes:2,reviewers:[true,true,false],delivery:2};
+ const status=closed=>reviewDecision({reviewClosed:closed,partners:[partner],audit:{warnings:[]}},'ok');
+ assert.equal(status(false).verdict,'Pending');
+ assert.equal(status(true).verdict,'Review expired');
+ partner.delivery=3;
+ assert.equal(status(false).verdict,'Ready for payout');
+});

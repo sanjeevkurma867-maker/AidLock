@@ -13,7 +13,8 @@ function milestones(s, selected) {
     )
       approvals.set(fields.reviewerAddress, hash);
   }
-  const lapsed = claimed && s.reviewClosed && claimed.votes < 2;
+  const waiting = [1, 2].includes(claimed?.delivery);
+  const lapsed = claimed && s.reviewClosed && (waiting || claimed.votes < 2);
   const rows = [
     ["Issue", "Issued"],
     ["Claim", "Redeemed"],
@@ -63,7 +64,7 @@ function milestones(s, selected) {
   }
   if (lapsed && !claimed.released)
     return result(
-      "Review expired without two approvals. Release the reserve for a sponsor refund.",
+      "Payout requirements expired. Release the reserve for a sponsor refund.",
       "settlement",
     );
   if (claimed && !claimed.settled && !claimed.released) {
@@ -76,6 +77,13 @@ function milestones(s, selected) {
       return result(
         "Receipt mismatch. Restore the sealed file to continue.",
         "evidence-panel",
+      );
+    if (waiting)
+      return result(
+        claimed.delivery === 2
+          ? "Delivery disputed. Only confirm once the kit arrives."
+          : "The holder must confirm delivery or report a missing kit.",
+        "delivery",
       );
     if (approvals.size < 2)
       return result(
