@@ -1,14 +1,17 @@
+import { makeReport } from "./report.mjs";
 import { reviewRpc } from "./review-rpc.mjs";
 import { Signature, getAddress, ZeroAddress, Transaction } from "ethers";
 import { relayVote } from "./signing/round.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { audit } from "./audit.mjs";
-import { setup, voucher, mine } from "./chain.mjs";
+import { randomBytes } from "node:crypto";
+import { setup, mine } from "./chain.mjs";
 const port = Number(process.env.PORT || 4398);
 const host = "127.0.0.1:" + port;
 
 let s,
+  voucher,
   log,
   busy = false,
   reviewers = [];
@@ -16,6 +19,8 @@ const addr = (i) => s.actors[i].address;
 async function reset(seats = []) {
   const prev = s;
   s = await setup(100n, seats.length === 3 ? seats : null);
+  // V07 is a display label. The on-chain ID is independent of user data.
+  voucher = "0x" + randomBytes(32).toString("hex");
   reviewers = seats;
   await prev?.close();
   log = [];
@@ -83,9 +88,19 @@ async function snapshot() {
       };
     }),
   );
+  const ledger = await audit(s, balances);
+  const anchor = await s.provider.getBlock(ledger.block);
   return {
     wallets: reviewers,
-    audit: await audit(s, balances),
+    audit: ledger,
+    report: ledger.warnings.length
+      ? null
+      : makeReport(
+          c.target,
+          c.deploymentTransaction().hash,
+          anchor.hash,
+          ledger,
+        ),
     contract: c.target,
     issued: (await c.holder(voucher)) === addr(7),
     partners,
@@ -104,7 +119,14 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(obj));
   };
   if (req.headers.host !== host) return send(403, {});
-  if (req.url === "/rpc") return reviewRpc(req, res, s.provider);
+  if (req.url === "/rpc")
+    return reviewRpc(
+      req,
+      res,
+      s.provider,
+      s.contract.target,
+      s.contract.deploymentTransaction().hash,
+    );
   if (req.method === "GET" && req.url === "/") {
     res.writeHead(200, { "Content-Type": "text/html;charset=utf-8" });
     return res.end(readFileSync(new URL("./index.html", import.meta.url)));

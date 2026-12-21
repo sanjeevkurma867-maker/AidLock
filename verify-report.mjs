@@ -1,0 +1,225 @@
+import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import { pathToFileURL } from "node:url";
+import {
+  Interface,
+  AbiCoder,
+  getAddress,
+  isHexString,
+  toQuantity,
+} from "ethers";
+import { artifact } from "./compile.mjs";
+import { makeReport } from "./report.mjs";
+
+function check(ok, message) {
+  if (!ok) throw Error(message);
+}
+const abi = new Interface(artifact.abi);
+const creation = "0x" + artifact.evm.bytecode.object;
+export async function verifyReport(report, url) {
+  const { contract, deployment, block, blockHash } = report;
+  check(
+    report.schema === "aidlock/settlement-v1" &&
+      Number.isSafeInteger(block) &&
+      block >= 0 &&
+      getAddress(contract) === contract &&
+      isHexString(deployment, 32) &&
+      isHexString(blockHash, 32),
+    "Invalid report header",
+  );
+  // Only the operator supplies the RPC endpoint. The report cannot select one.
+  let index = 0;
+  async function rpc(method, ...params) {
+    const id = ++index;
+    const response = await fetch(url, {
+      method: "POST",
+      redirect: "error",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+      signal: AbortSignal.timeout(12000),
+    });
+    check(response.ok, "RPC request failed");
+    const payload = await response.json();
+    check(
+      payload.id === id && !payload.error && payload.result != null,
+      "Node cannot confirm " + method,
+    );
+    return payload.result;
+  }
+  const tag = toQuantity(block);
+  const chainId = BigInt(await rpc("eth_chainId")).toString();
+  check(chainId === report.chainId, "Wrong network");
+  const confirmBlock = async () =>
+    check(
+      (await rpc("eth_getBlockByNumber", tag, false)).hash === blockHash,
+      "Block hash mismatch",
+    );
+  await confirmBlock();
+  const tx = await rpc("eth_getTransactionByHash", deployment);
+  const receipt = await rpc("eth_getTransactionReceipt", deployment);
+  check(
+    tx.hash === deployment &&
+      tx.to === null &&
+      receipt.transactionHash === deployment &&
+      BigInt(receipt.status) === 1n &&
+      getAddress(receipt.contractAddress) === contract &&
+      tx.blockHash === receipt.blockHash &&
+      tx.input.startsWith(creation),
+    "Deployment does not match compiled AidLock",
+  );
+  const args = "0x" + tx.input.slice(creation.length);
+  const [roles, price, end] = AbiCoder.defaultAbiCoder().decode(
+    abi.deploy.inputs,
+    args,
+  );
+  check(
+    abi.encodeDeploy([roles, price, end]) === args,
+    "Unexpected constructor data",
+  );
+  const start = Number(BigInt(receipt.blockNumber));
+  check(start <= block && block - start < 8192, "Unsupported block range");
+  const deposit = BigInt(tx.value),
+    history = [],
+    batches = new Map(),
+    claimed = new Set();
+  let available = deposit,
+    reserved = 0n,
+    paid = 0n,
+    refunded = 0n;
+  for (let from = start; from <= block; from += 512) {
+    const logs = await rpc("eth_getLogs", {
+      address: contract,
+      fromBlock: toQuantity(from),
+      toBlock: toQuantity(Math.min(block, from + 511)),
+    });
+    for (const log of logs) {
+      check(
+        !log.removed && getAddress(log.address) === contract,
+        "Unexpected event source",
+      );
+      const { name: event, args: f } = abi.parseLog(log);
+      const amount = f.amount;
+      const b = batches.get(f.ngo) ?? { sum: 0n, votes: new Set() };
+      history.push({
+        event,
+        hash: log.transactionHash,
+        fields: { amount: amount?.toString() },
+      });
+      if (event === "Redeemed") {
+        check(
+          roles.slice(0, 2).includes(f.ngo) &&
+            !claimed.has(f.voucher) &&
+            amount === price &&
+            !b.seal,
+          "Invalid claim",
+        );
+        claimed.add(f.voucher);
+        b.sum += amount;
+        batches.set(f.ngo, b);
+        available -= amount;
+        reserved += amount;
+      } else if (event === "Sealed") {
+        check(
+          !b.seal && b.sum === amount && amount > 0n && !b.closed,
+          "Invalid batch",
+        );
+        b.seal = f.receipt;
+      } else if (event === "Approved") {
+        check(
+          roles.slice(2, 5).includes(f.reviewerAddress) &&
+            b.seal === f.receipt &&
+            !b.votes.has(f.reviewerAddress) &&
+            !b.closed,
+          "Invalid vote",
+        );
+        b.votes.add(f.reviewerAddress);
+      } else if (event === "Paid" || event === "ReserveReleased") {
+        check(
+          !b.closed &&
+            b.sum === amount &&
+            amount > 0n &&
+            (event === "Paid") === b.votes.size >= 2,
+          "Settlement lacks authorization",
+        );
+        b.closed = true;
+        reserved -= amount;
+        if (event === "Paid") paid += amount;
+        else available += amount;
+      } else if (event === "Refunded") {
+        check(amount > 0n && amount === available, "Unexpected refund");
+        available -= amount;
+        refunded += amount;
+      }
+      check(available >= 0n && reserved >= 0n, "Negative balance");
+    }
+  }
+  const totals = [available, reserved, paid, refunded];
+  for (const [i, name] of [
+    "available",
+    "reserved",
+    "paid",
+    "refunded",
+  ].entries()) {
+    const raw = await rpc(
+      "eth_call",
+      { to: contract, data: abi.encodeFunctionData(name) },
+      tag,
+    );
+    check(
+      abi.decodeFunctionResult(name, raw)[0] === totals[i],
+      "Storage mismatch for " + name,
+    );
+  }
+  const held = BigInt(await rpc("eth_getBalance", contract, tag));
+  check(
+    held === available + reserved && held + paid + refunded === deposit,
+    "Escrow mismatch",
+  );
+  await confirmBlock();
+  const verified = makeReport(contract, deployment, blockHash, {
+    block,
+    chainId,
+    deposit,
+    held,
+    totals,
+    history,
+  });
+  check(
+    isDeepStrictEqual(verified, report),
+    "Report differs from on-chain settlement",
+  );
+  return verified;
+}
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  try {
+    const [, , file, url = "http://127.0.0.1:4398/rpc"] = process.argv;
+    check(file, "Usage: npm run check:report -- REPORT.json [RPC_URL]");
+    const r = await verifyReport(JSON.parse(readFileSync(file, "utf8")), url);
+    console.log(
+      "MATCH at block " +
+        r.block +
+        " on chain " +
+        r.chainId +
+        " · " +
+        r.contract,
+    );
+    console.log(
+      "Paid " +
+        r.balancesWei.paid +
+        " wei · refunded " +
+        r.balancesWei.refunded +
+        " wei · held " +
+        r.heldWei +
+        " wei",
+    );
+    console.log(
+      "Verified against the selected RPC node. Physical delivery is outside this check.",
+    );
+  } catch (e) {
+    console.error("NOT VERIFIED: " + e.message);
+    process.exitCode = 1;
+  }
+}

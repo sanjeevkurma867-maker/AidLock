@@ -1,3 +1,4 @@
+import {verifyReport} from "./verify-report.mjs"
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 const origin='http://127.0.0.1:'+(process.env.PORT||4398)
@@ -26,10 +27,15 @@ for(const name of ['New round','Issue V07','Allow A','Allow B','Claim at A','Cla
 }
 assert.deepEqual(s.balances,[0,0,10,90])
 assert.deepEqual(s.log.filter(x=>!x.ok).map(x=>x.action),['Pay A','Pay A','Review A · R1','Claim at B'])
+const firstVoucher=s.audit.history.find(e=>e.event==='Issued').fields.voucher
 await send('New round')
 
 // A sponsor may already have collected unreserved funds before review expires.
 for(const action of ['Issue V07','Allow B','Claim at B','Seal B','Review B · R1','Advance 1h','Refund']) s=await send(action)
+const secondVoucher=s.audit.history.find(e=>e.event==='Issued').fields.voucher
+assert.match(secondVoucher,/^0x[0-9a-f]{64}$/)
+assert.notEqual(firstVoucher,secondVoucher)
+assert.ok(!JSON.stringify(s.report).includes(secondVoucher))
 assert.deepEqual(s.balances,[0,10,0,90])
 s=await send('Release B')
 assert.equal(s.log[0].ok,false)
@@ -43,5 +49,8 @@ assert.deepEqual(s.balances,[10,0,0,90])
 assert.equal(s.audit.history.at(-1).event,'ReserveReleased')
 s=await send('Refund')
 assert.deepEqual(s.balances,[0,0,0,100])
+await verifyReport(s.report,origin+'/rpc')
+assert.equal(s.report.counts.ReserveReleased,1)
+assert.deepEqual(s.report.transfers.map(x=>x.amountWei),['90','10'])
 console.log('PASS: stalled review, deadline, reserve release and second refund')
 await send('New round')

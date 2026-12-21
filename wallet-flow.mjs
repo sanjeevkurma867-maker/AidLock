@@ -1,4 +1,5 @@
 // Isolated HTTP integration test. Never reset a developer's active dashboard.
+import { verifyReport } from "./verify-report.mjs";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -34,19 +35,39 @@ try {
       env: { ...process.env, PORT: String(port) },
       stdio: "inherit",
     });
-    assert.equal((await once(smoke, "exit"))[0], 0, "Dashboard smoke test failed");
+    assert.equal(
+      (await once(smoke, "exit"))[0],
+      0,
+      "Dashboard smoke test failed",
+    );
   }
   let state = await (await fetch(origin + "/state")).json();
-  const rpc = async (method) =>
+  const rpc = async (method, params = []) =>
     (
       await fetch(origin + "/rpc", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       })
     ).json();
   assert.equal((await rpc("eth_chainId")).result, "0x539");
   assert.equal((await rpc("eth_accounts")).error.code, -32601);
+  const verify = (report) => verifyReport(report, origin + "/rpc");
+  const firstReport = state.report;
+  await verify(firstReport);
+  assert.equal(
+    (await rpc("eth_call", [{ to: state.contract, data: "0x12345678" }, "0x1"]))
+      .error.code,
+    -32602,
+  );
+  assert.equal(
+    (
+      await rpc("eth_getLogs", [
+        { address: state.contract, fromBlock: "0x1", toBlock: "0x201" },
+      ])
+    ).error.code,
+    -32602,
+  );
   const post = async (action, extra = {}, code = 200) => {
     const response = await fetch(origin + "/" + encodeURIComponent(action), {
       method: "POST",
@@ -129,6 +150,8 @@ try {
   });
   await post("Sign", await typed({ amountWei: 20 }), 400);
   await post("Sign", await typed({}));
+  const beforePayment = state.report;
+  await verify(beforePayment);
   assert.equal(state.log[0].reviewer, seats[0].address);
   assert.notEqual(state.log[0].sender, seats[0].address);
   await post("Pay B");
@@ -140,6 +163,42 @@ try {
   await post("Advance 1h");
   await post("Refund");
   assert.deepEqual(state.balances, [0, 0, 10, 90]);
+  const report = state.report;
+  await verify(report);
+  await verify(beforePayment);
+  assert.equal(beforePayment.balancesWei.paid, "0");
+  assert.equal(report.balancesWei.paid, "10");
+  assert.equal(report.balancesWei.refunded, "90");
+  for (const value of [
+    digest,
+    ...state.wallets,
+    ...state.partners.map((p) => p.address),
+    ...state.log.map((x) => x.sender),
+  ])
+    assert.ok(
+      !JSON.stringify(report).toLowerCase().includes(value.toLowerCase()),
+    );
+  for (const change of [
+    { chainId: "1" },
+    { blockHash: id("wrong") },
+    { contract: seats[0].address },
+    { transfers: report.transfers.slice(1) },
+    { counts: { ...report.counts, Approved: 1 } },
+    { balancesWei: { ...report.balancesWei, paid: "20" } },
+    { wallets: state.wallets },
+    { transfers: report.transfers.map((x) => ({ ...x, amountWei: "999" })) },
+  ])
+    await assert.rejects(
+      verify({ ...report, ...change }),
+      /Wrong network|Block hash mismatch|Deployment does not match|Report differs/,
+    );
+  await assert.rejects(
+    verify(firstReport),
+    /Block hash mismatch|Node cannot confirm/,
+  );
+  console.log(
+    "PASS: settlement report, historical reads, altered reports, wrong round, privacy and restricted RPC",
+  );
   console.log(
     "PASS: wallet register, duplicate, bypass, altered receipt, replay, threshold, payout and refund",
   );

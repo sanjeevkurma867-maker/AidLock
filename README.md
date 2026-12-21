@@ -71,10 +71,25 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 ## Scope and limits
 
 - contracts/AidLock.sol implements one funded round with immutable roles, a single sealed batch per partner, and a fixed kit price. References are public. Use fictional data only. One voucher per eligible person depends on issuer checks.
-- chain.mjs compiles Solidity 0.8.30 for Shanghai and deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewers sign in a temporary browser tab or through MetaMask. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
+- compile.mjs compiles Solidity 0.8.30 for Shanghai. chain.mjs deploys on in-memory Ganache. In server mode, server.mjs controls all test signers. In wallet mode, reviewers sign in a temporary browser tab or through MetaMask. Anyone using the UI can play every role. Never expose this server publicly or send real funds.
 - index.html reads contract state through the server. The activity list is session-local. Receipt IDs are local transaction hashes. The browser hashes files up to 10 MB with SHA-256. File contents stay local. Matching hashes only check byte integrity. A digest does not establish delivery. Unapproved reserves can be released after review expires. Approved funds remain reserved until the NGO successfully withdraws.
 - chain.test.mjs covers both execution orders, roles, consent, approvals, funds and expiry. The remaining tests cover the separate offline rehearsal. AidLock-Demo.html is an earlier simulation generated via node build.mjs, with no blockchain.
 - AI-assisted development. Confirm event rules and network before submission. Public deployment, live extension testing, production review and real-world verification are pending.
+
+## Check a settlement without the dashboard
+
+1. Under **Ledger check**, choose **Save settlement report**. Keep this local campaign running. Copy the expected contract address separately so you can check that you are looking at the right campaign.
+2. From the repository directory, supply the downloaded file and the RPC endpoint you trust. For example, replace the block number with the one you saved.
+
+       npm run check:report -- ~/Downloads/AidLock-settlement-12.json http://127.0.0.1:4398/rpc
+
+3. Compare the printed contract address and block with the expected campaign and reporting period. A match concerns that historical block only. Try changing the paid amount in a copy. The check should exit with a nonzero status.
+
+The checker compiles the contract locally, checks the creation transaction, replays events including distinct reviewer approvals, and compares the totals with historical contract storage and escrow. It uses only node reads. It never reads the dashboard state endpoint or asks for a key. It supports direct deployments of this exact build and up to 8,192 blocks including the deployment block. The node must support historical reads.
+
+The local server supplies the node, so an operator can still misrepresent local history. A separate trusted node for the same chain would remove this dependency. Resetting or stopping the in-memory chain makes previous local reports unverifiable. A report cannot establish physical delivery, distinct human identities or that the sender chose the intended campaign.
+
+**Privacy.** V07 is a display label. The dashboard creates a random 32-byte voucher ID for each new campaign. The compact report omits user wallets, voucher IDs, file digests and individual votes. Its contract and transaction references can still lead to public records. Use fictional data. Keep the full audit export for debugging.
 
 ## Audit and evidence
 

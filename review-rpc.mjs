@@ -1,6 +1,12 @@
 // Only expose bounded read requests for local network discovery. Never forward
 // unlocked-account transactions, signing calls, or chain administration.
-export async function reviewRpc(req, res, provider) {
+import { id } from "ethers";
+const getters = new Set(
+  ["available", "reserved", "paid", "refunded"].map((k) =>
+    id(k + "()").slice(0, 10),
+  ),
+);
+export async function reviewRpc(req, res, provider, contract, deployment) {
   const allowed = new Set([
     "eth_chainId",
     "net_version",
@@ -10,6 +16,10 @@ export async function reviewRpc(req, res, provider) {
     "eth_getTransactionCount",
     "eth_getBlockByNumber",
     "eth_gasPrice",
+    "eth_call",
+    "eth_getLogs",
+    "eth_getTransactionByHash",
+    "eth_getTransactionReceipt",
   ]);
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -38,6 +48,33 @@ export async function reviewRpc(req, res, provider) {
           error: { code: -32601, message: "Read-only test network" },
         };
       try {
+        const [arg, tag] = params;
+        const height = (x) =>
+          typeof x === "string" && /^0x[0-9a-f]{1,12}$/i.test(x);
+        if (method === "eth_call") {
+          if (arg.to !== contract || !getters.has(arg.data) || !height(tag))
+            throw Error();
+          params = [{ to: contract, data: arg.data, gas: "0x186a0" }, tag];
+        }
+        if (method === "eth_getLogs") {
+          const { address, fromBlock, toBlock } = arg;
+          if (
+            address !== contract ||
+            !height(fromBlock) ||
+            !height(toBlock) ||
+            BigInt(toBlock) < BigInt(fromBlock) ||
+            BigInt(toBlock) - BigInt(fromBlock) >= 512n
+          )
+            throw Error();
+          params = [{ address, fromBlock, toBlock }];
+        }
+        if (
+          method === "eth_getTransactionByHash" ||
+          method === "eth_getTransactionReceipt"
+        ) {
+          if (arg !== deployment) throw Error();
+          params = [deployment];
+        }
         return { ...base, result: await provider.send(method, params) };
       } catch {
         return { ...base, error: { code: -32602, message: "Invalid request" } };

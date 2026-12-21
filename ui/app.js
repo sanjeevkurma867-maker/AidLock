@@ -180,6 +180,7 @@ function render(s) {
         "</div></div>",
     )
     .join("");
+  el("report-tools").hidden = !s.report;
   el("proof").textContent = a.warnings.length
     ? a.warnings.join(" · ")
     : a.history.length +
@@ -585,15 +586,27 @@ document.onclick = (e) => {
       el("help").showModal();
       return;
     }
-    if (b.id === "export") {
+    if (b.id === "export" || b.id === "download-report") {
+      const compact = b.id === "download-report";
+      const expectedContract = state?.contract;
       await request();
+      if (
+        compact &&
+        (!state.report || expectedContract !== state.contract || stale)
+      )
+        throw Error(
+          "Report unavailable. Check the round and ledger before exporting.",
+        );
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(state, null, 2)], {
+        new Blob([JSON.stringify(compact ? state.report : state, null, 2)], {
           type: "application/json",
         }),
       );
-      a.download = "AidLock-block-" + state.audit.block + ".json";
+      a.download =
+        (compact ? "AidLock-settlement-" : "AidLock-block-") +
+        state.audit.block +
+        ".json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       return;
