@@ -13,7 +13,7 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Solo rehearsal](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
-The current build uses local test accounts. The main dashboard supports disposable browser wallets for reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
+The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
 
 [Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
@@ -68,17 +68,25 @@ The prototype treats silence as missing confirmation. The cutoff is 24 hours aft
 
 A signature records the holder’s statement. It cannot establish physical delivery. There is no independent arbitrator, lost-key recovery or replacement voucher. Losing the holder tab before confirmation can therefore leave a legitimate delivery unpaid. Use fictional data and local test funds only.
 
+## Reconnect as the beneficiary
+
+1. Use a dedicated test account on AidLock Local. Follow the network setup in the next section. To use three wallet reviewers, register them first in separate tabs. Keep the beneficiary account separate from the reviewers.
+2. In a fresh campaign, open **Wallet options**, choose **Connect MetaMask**, then **Issue to this MetaMask account**. Verify the full address before confirming. The ordinary **Issue V07** demo allows payout with reviewer approval alone.
+3. Refresh the page and reconnect the same account. Check the voucher, NGO and contract in each signing prompt. If using a custom receipt, reselect the identical file to verify it. A different account cannot take over consent or delivery.
+
+Reconnection works while the server keeps the same round. A reset or server restart discards the campaign. AidLock does not store the MetaMask key or recover lost accounts.
+
 ## Optional MetaMask reviewer
 
 1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Open **Wallet options**, choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
-2. Select that network, choose **Connect MetaMask** and **Register connected wallet** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
+2. Select that network, choose **Connect MetaMask** and **Register as reviewer** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
 3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer. Protected vouchers also require the holder’s delivery confirmation.
 
 The tests use a simulated wallet provider with real signatures on local Ganache. Live extension testing is pending. Account changes require reconnection. A server restart loses the round. Do not use real funds.
 
 ## Recommended demo · one contract from redemption to payment
 
-1. Open the main dashboard in three tabs. Before issuing the voucher, open **Wallet options** and click **Join with test wallet** once per tab. Keep tabs open without reloading. The third registration deploys the funded contract with three fixed reviewer addresses. Anyone can inspect the activity in a fourth tab.
+1. Open the main dashboard in three tabs. Before issuing the voucher, open **Wallet options** and click **Join as test reviewer** once per tab. Keep tabs open without reloading. The third registration deploys the funded contract with three fixed reviewer addresses. Anyone can inspect the activity in a fourth tab.
 2. Issue V07, authorize both NGOs, claim at B and try a duplicate at A. Expect 10 test wei reserved. Seal the one-kit sample under Evidence.
 3. In a registered tab, try the altered receipt. Approval disappears. Restore the matching sample and sign. Try an early payout. It should revert. Use another registered tab to sign the same receipt. If using a custom file, select the identical bytes in both tabs.
 4. Pay B once, verify both signers under Activity, and export the audit. Advance the clock and refund the remaining 90. No real money is used. The temporary wallet is lost on reload. A new round clears local history.
@@ -121,6 +129,12 @@ The local server supplies the node, so an operator can still misrepresent local 
 Export audit downloads a JSON snapshot. Compare audit.totals with balances (available, reserved, paid, refunded in test wei). The server replays the contract events, compares them with contract storage, and checks the escrow balance on the same node. This is a consistency check. The server is still trusted. Reverted transactions appear in log but emit no accepted events. The downloaded file is unsigned.
 
 Reviewers should actually inspect the document before approving. The contract checks that a supplied digest matches the sealed value. A person can copy a public digest without opening the original file. No document authenticity or proof of delivery is implied.
+
+## Measure dashboard reads
+
+Run `npm run bench:state` to start an isolated campaign, measure dashboard reads and run the wallet integration checks. Four warmups precede 30 sequential HTTP reads including JSON parsing. The script reports nearest-rank median and p95, then checks ten groups of three concurrent reads without retries. It checks the initial balances and audit warnings on each successful response.
+
+This measures an unchanged local campaign. It excludes browser rendering, signing and transaction latency. Concurrent readers share a snapshot. The server checks the block hash before reuse and clears its cache on writes, including reviewer registration. Requests during a write can still receive a busy response.
 
 ## Frontend
 

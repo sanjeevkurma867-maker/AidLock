@@ -1,3 +1,4 @@
+const walletLibrary = () => import("/ethers.js");
 const el = (id) => document.getElementById(id);
 const btn = (op, label = op, highlight = false) =>
   '<button data-op="' +
@@ -109,7 +110,9 @@ function showProgress(s) {
   toggle.hidden = !ready || !!s.wallets.length;
   if (toggle.hidden) toggle.setAttribute("aria-expanded", "false");
   el("wallet-panel").hidden =
-    !s.wallets.length && toggle.getAttribute("aria-expanded") !== "true";
+    !s.externalHolder &&
+    !s.wallets.length &&
+    toggle.getAttribute("aria-expanded") !== "true";
   el("jump").dataset.target = target;
   el("jump").textContent = target === "audit" ? "View ledger ↓" : "Show step ↓";
   const expired = s.closed && !s.partners.some((p) => p.won);
@@ -220,11 +223,17 @@ function render(s) {
           ? "Authorize either partner for ten minutes. Only one can claim the kit."
           : "Issue this voucher to let the holder authorize a partner.";
   const controlsHolder =
-    !s.holderWallet || s.holderWallet === holderSigner?.address;
+    !s.holderWallet ||
+    connectedHolder(s) ||
+    s.holderWallet === holderSigner?.address;
   if (s.holderWallet && !w && !s.closed)
     el("guide").textContent = controlsHolder
-      ? "This tab signs for the holder. Keep it open. Allow or revoke each NGO separately before redemption."
-      : "Only the original holder tab can change consent.";
+      ? s.externalHolder
+        ? "Sign consent in MetaMask. Allow or revoke each NGO separately before redemption."
+        : "This tab signs for the holder. Keep it open. Allow or revoke each NGO separately before redemption."
+      : s.externalHolder
+        ? "Reconnect the beneficiary account in MetaMask to change consent."
+        : "Only the original holder tab can change consent.";
   el("desk").innerHTML = p
     .map((x, j) => {
       const n = "AB"[j];
@@ -287,7 +296,11 @@ function render(s) {
               ? "Delivery disputed. "
               : "Waiting for delivery confirmation. ") +
             "Payment stays locked until the holder confirms receipt and two reviewers approve." +
-            (controlsHolder ? "" : " Use the original holder tab.");
+            (controlsHolder
+              ? ""
+              : s.externalHolder
+                ? " Reconnect the beneficiary account in MetaMask."
+                : " Use the original holder tab.");
     delivery.append(status);
     if (controlsHolder && waiting && !lapsed) {
       const actions = document.createElement("div");
@@ -474,7 +487,7 @@ async function snapshot(op, retries = 3) {
     throw Object.assign(
       new Error(
         error.code === 4001
-          ? "Wallet request cancelled. No vote sent."
+          ? "Wallet request cancelled. No signature sent."
           : error.message,
       ),
       { walletOnly: true },
@@ -679,6 +692,15 @@ document.onclick = (e) => {
     }
     const op = b.dataset.op;
     if (
+      op === "Issue V07" &&
+      !el("wallet-panel").hidden &&
+      !(await ask(
+        "Issue without holder confirmation?",
+        "This voucher can be paid with two reviewer approvals alone. Cancel and choose a holder wallet to require delivery confirmation.",
+      ))
+    )
+      return;
+    if (
       op === "Dispute delivery" &&
       !(await ask(
         "Report a missing kit?",
@@ -694,6 +716,20 @@ document.onclick = (e) => {
       ))
     )
       return;
+    if (op === "Issue to MetaMask") {
+      const wallet = sessionWallet;
+      if (
+        !wallet?.provider ||
+        !(await ask(
+          "Issue V07 to this account?",
+          wallet.address +
+            " will control consent and delivery. Reconnect this same test account after refreshing. No deposit is needed.",
+        ))
+      )
+        return;
+      if (wallet !== sessionWallet)
+        throw Error("Wallet changed. Check the account and retry.");
+    }
     if (
       op === "Issue to holder" &&
       !(await ask(

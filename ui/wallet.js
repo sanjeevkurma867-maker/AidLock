@@ -1,6 +1,13 @@
 // Test signers are memory-only. Never accept keys from a user or the server.
 let sessionWallet;
 const mySeat = (s) => s.wallets.indexOf(sessionWallet?.address);
+function connectedHolder(s) {
+  return !!(
+    s.externalHolder &&
+    sessionWallet?.provider &&
+    s.holderWallet === sessionWallet.address
+  );
+}
 function renderWallet(s) {
   const n = s.wallets.length,
     seat = mySeat(s);
@@ -21,14 +28,23 @@ function renderWallet(s) {
       : n
         ? "Join from separate tabs. The third wallet starts a new contract with fixed reviewers."
         : eligible
-          ? "Join before issuing V07 to use three browser wallets. Issue directly for the server demo."
+          ? "Choose a holder wallet to require delivery confirmation. Finish reviewer registration before issuance."
           : "The local server signs for all demo roles. Wallet selection is available in a new round.";
   el("wallet-actions").innerHTML =
-    (eligible && seat < 0 ? btn("Join", "Join with test wallet", true) : "") +
+    (eligible && seat < 0 ? btn("Join", "Join as test reviewer") : "") +
     (eligible && n
       ? '<a href="/" rel="noopener" target="_blank">Open another tab ↗</a>'
       : "");
-  if ((eligible || n) && seat < 0) {
+  if (s.externalHolder && !n) {
+    el("mode").textContent = "Beneficiary wallet";
+    el("mode-info").textContent =
+      "Reconnect the MetaMask account that received this voucher to manage consent and delivery.";
+  }
+  if (
+    (eligible || n || s.externalHolder) &&
+    seat < 0 &&
+    !sessionWallet?.provider
+  ) {
     el("wallet-actions").innerHTML +=
       '<button id="connect">Connect MetaMask</button>';
   }
@@ -38,17 +54,21 @@ function renderWallet(s) {
       sessionWallet.address.slice(0, 8) +
       "…" +
       sessionWallet.address.slice(-4) +
-      (seat >= 0 ? " · Reviewer " + (seat + 1) : " · Observer");
+      (seat >= 0
+        ? " · Reviewer " + (seat + 1)
+        : connectedHolder(s)
+          ? " · Beneficiary"
+          : " · Connected");
     if (seat < 0 && eligible)
       el("wallet-actions").innerHTML = btn(
         "Join",
-        "Register connected wallet",
+        "Register as reviewer",
         true,
       );
     el("wallet-actions").innerHTML +=
       '<button id="disconnect">Disconnect from app</button>';
   }
-  if (eligible || n)
+  if (eligible || n || s.externalHolder)
     el("wallet-actions").innerHTML +=
       '<button id="network-help">Network setup</button>';
   if (!s.issued && !s.closed && (n === 0 || n === 3))
@@ -56,6 +76,23 @@ function renderWallet(s) {
       "Issue to holder",
       "Issue to a temporary holder wallet",
     );
+  if (
+    !s.issued &&
+    !s.closed &&
+    (n === 0 || n === 3) &&
+    sessionWallet?.provider &&
+    seat < 0
+  ) {
+    el("wallet-actions").innerHTML += btn(
+      "Issue to MetaMask",
+      "Issue to this MetaMask account",
+      true,
+    );
+  }
+  if (eligible && n === 0 && sessionWallet?.provider) {
+    el("mode-info").textContent +=
+      " · Choose beneficiary or reviewer. An account can only hold one role.";
+  }
   el("roster").innerHTML = s.wallets
     .map((a, i) => {
       const signed = s.partners.some((p) => p.reviewers[i]);
@@ -76,11 +113,13 @@ function renderWallet(s) {
       );
     })
     .join("");
-  el("mode-footer").textContent = s.holderWallet
-    ? "Local demo · Holder signs in the issuing tab. The server relays consent."
-    : n
-      ? "Local test · One person can open multiple tabs. The server controls the other roles."
-      : "Local demo · Server-controlled roles";
+  el("mode-footer").textContent = s.externalHolder
+    ? "Local demo · Holder signs through MetaMask. The server relays consent."
+    : s.holderWallet
+      ? "Local demo · Holder signs in the issuing tab. The server relays consent."
+      : n
+        ? "Local test · One person can open multiple tabs. The server controls the other roles."
+        : "Local demo · Server-controlled roles";
 }
 function voteControls(s, w) {
   const seat = mySeat(s);
@@ -91,17 +130,27 @@ function voteControls(s, w) {
     : btn("Sign", "Sign as R" + (seat + 1), true);
 }
 async function walletHeaders(op) {
+  if (op === "Issue to MetaMask") {
+    const wallet = sessionWallet;
+    if (!wallet?.provider || mySeat(state) >= 0)
+      throw Error("Connect a separate holder account.");
+    await injectedSigner(wallet, await walletLibrary()).check();
+    return { "X-Holder": wallet.address };
+  }
+  const signer = connectedHolder(state)
+    ? injectedSigner(sessionWallet, await walletLibrary())
+    : holderSigner;
   if (op === "Dispute delivery" || op === "Confirm delivery")
-    return signDelivery(holderSigner, state, op === "Confirm delivery", digest);
+    return signDelivery(signer, state, op === "Confirm delivery", digest);
   if (op === "Issue to holder") {
-    const { Wallet } = await import("/ethers.js");
+    const { Wallet } = await walletLibrary();
     holderSigner = Wallet.createRandom();
     return { "X-Holder": holderSigner.address };
   }
   if (state.holderWallet && /^(Allow|Revoke) [AB]$/.test(op))
-    return signConsent(holderSigner, state, op);
+    return signConsent(signer, state, op);
   if (op !== "Sign" && op !== "Join") return {};
-  const { Wallet, Interface } = await import("/ethers.js");
+  const { Wallet, Interface } = await walletLibrary();
   if (op === "Join") {
     sessionWallet ??= Wallet.createRandom();
     return { "X-Address": sessionWallet.address };
@@ -115,12 +164,7 @@ async function walletHeaders(op) {
   )
     throw Error("Check the active round, signer and receipt.");
   if (sessionWallet.provider)
-    return signExternal(
-      sessionWallet,
-      state,
-      batch,
-      await import("/ethers.js"),
-    );
+    return signExternal(sessionWallet, state, batch, await walletLibrary());
   const data = new Interface([
     "function approve(address,bytes32)",
   ]).encodeFunctionData("approve", [batch.address, digest]);
@@ -142,9 +186,10 @@ function detachExternal() {
   if (!provider) return;
   for (const event of ["accountsChanged", "chainChanged", "disconnect"])
     provider.removeListener?.(event, detachExternal);
+  sessionWallet.detached = true;
   sessionWallet = undefined;
   if (state) render(state);
-  notify("Wallet disconnected from this tab. Reconnect to review.", true);
+  notify("Wallet disconnected from this tab. Reconnect to sign.", true);
 }
 async function connectExternal() {
   const provider = window.ethereum;
@@ -154,12 +199,18 @@ async function connectExternal() {
     );
   const accounts = await provider.request({ method: "eth_requestAccounts" });
   if (!accounts.length) throw Error("Select a test account.");
-  const { getAddress } = await import("/ethers.js");
+  const { getAddress } = await walletLibrary();
   const address = getAddress(accounts[0]);
   if (BigInt(await provider.request({ method: "eth_chainId" })) !== 1337n)
     throw Error("Select local network 1337. See Network setup.");
-  if (!state.wallets.includes(address) && state.wallets.length === 3)
-    throw Error("Choose a registered account for this round.");
+  if (
+    state.issued &&
+    !state.wallets.includes(address) &&
+    !(state.externalHolder && address === state.holderWallet)
+  )
+    throw Error(
+      "Choose the original beneficiary or a registered reviewer account.",
+    );
   if (sessionWallet?.provider) detachExternal();
   sessionWallet = { provider, address };
   for (const event of ["accountsChanged", "chainChanged", "disconnect"])

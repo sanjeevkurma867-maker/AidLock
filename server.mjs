@@ -67,6 +67,19 @@ function actions(receipt) {
   ops["Refund"] = () => as(0).refund(gas);
   return ops;
 }
+// This local chain has a single writer. Recheck the head on every group of
+// reads, and invalidate on every write, including off-chain seat changes.
+let cached, reading;
+async function readHead() {
+  const head = await s.provider.getBlock("latest");
+  if (
+    !cached ||
+    cached.report?.blockHash !== head.hash ||
+    cached.contract !== s.contract.target
+  )
+    cached = await snapshot();
+  return cached;
+}
 async function snapshot() {
   const c = s.contract;
   const balances = await Promise.all(
@@ -74,28 +87,38 @@ async function snapshot() {
       Number(await c[k]()),
     ),
   );
-  const now = await s.now();
-  const winner = await c.redeemedBy(voucher);
-  const owner = await c.holder(voucher);
+  const [now, winner, owner, deadline, reviewDeadline] = await Promise.all([
+    s.now(),
+    c.redeemedBy(voucher),
+    c.holder(voucher),
+    c.deadline(),
+    c.reviewDeadline(),
+  ]);
   const partners = await Promise.all(
     [1, 2].map(async (i) => {
-      const b = await c.batches(addr(i));
-      const until = Number(await c.consentUntil(voucher, addr(i)));
+      const [b, expiry, nonce, delivery, votes] = await Promise.all([
+        c.batches(addr(i)),
+        c.consentUntil(voucher, addr(i)),
+        c.consentNonce(voucher, addr(i)),
+        winner === addr(i) ? c.delivery(voucher) : 0,
+        Promise.all(
+          (reviewers.length === 3 ? reviewers : [3, 4, 5].map(addr)).map((a) =>
+            c.voted(addr(i), a),
+          ),
+        ),
+      ]);
+      const until = Number(expiry);
       return {
         address: addr(i),
         amount: String(b.amount),
         allowed: until > now,
         until,
-        nonce: String(await c.consentNonce(voucher, addr(i))),
+        nonce: String(nonce),
         won: winner === addr(i),
-        delivery: winner === addr(i) ? Number(await c.delivery(voucher)) : 0,
+        delivery: Number(delivery),
         receipt: b.receipt,
         sealed: BigInt(b.receipt) !== 0n,
-        reviewers: await Promise.all(
-          (reviewers.length === 3 ? reviewers : [3, 4, 5].map(addr)).map((a) =>
-            c.voted(addr(i), a),
-          ),
-        ),
+        reviewers: votes,
         votes: Number(b.votes),
         settled: b.settled,
         released: b.released,
@@ -117,16 +140,19 @@ async function snapshot() {
         ),
     contract: c.target,
     issued: owner !== ZeroAddress,
+    externalHolder: log.some(
+      (entry) => entry.ok && entry.action === "Issue to MetaMask",
+    ),
     holderWallet: owner !== ZeroAddress && owner !== addr(7) ? owner : null,
     voucher: owner === ZeroAddress ? null : voucher,
-    deadline: Number(await c.deadline()),
+    deadline: Number(deadline),
     chainTime: now,
     partners,
     balances,
     log,
-    reviewDeadline: Number(await c.reviewDeadline()),
-    reviewClosed: now >= (await c.reviewDeadline()),
-    closed: now >= (await c.deadline()),
+    reviewDeadline: Number(reviewDeadline),
+    reviewClosed: now >= reviewDeadline,
+    closed: now >= deadline,
   };
 }
 await reset();
@@ -159,8 +185,21 @@ createServer(async (req, res) => {
   }
   if (busy)
     return send(409, { error: "Busy. Refresh to see the latest state." });
+  if (req.method === "GET" && req.url === "/state") {
+    try {
+      reading ??= readHead().finally(() => {
+        reading = undefined;
+      });
+      return send(200, await reading);
+    } catch {
+      cached = undefined;
+      return send(500, { error: "Could not read the campaign block." });
+    }
+  }
   busy = true;
   try {
+    if (reading) await reading;
+    cached = undefined;
     if (
       req.method === "POST" &&
       req.headers.origin === "http://" + host &&
@@ -193,7 +232,7 @@ createServer(async (req, res) => {
         else reviewers = seats;
       } else if (reviewers.length > 0 && reviewers.length < 3)
         return send(409, { error: "Waiting for three wallets" });
-      else if (key === "Issue to holder") {
+      else if (key === "Issue to holder" || key === "Issue to MetaMask") {
         let recipient;
         try {
           recipient = getAddress(req.headers["x-holder"]);
@@ -211,7 +250,10 @@ createServer(async (req, res) => {
           (await s.now()) >= (await s.contract.deadline())
         )
           return send(409, { error: "Issuance is closed." });
-        record(key, await mine(s.as(6).issueProtected(voucher, recipient, gas)));
+        record(
+          key,
+          await mine(s.as(6).issueProtected(voucher, recipient, gas)),
+        );
       } else if (
         /^(Allow|Revoke) [AB]$/.test(key) &&
         (await s.contract.holder(voucher)) !== addr(7)
@@ -239,10 +281,19 @@ createServer(async (req, res) => {
       } else if (key === "Dispute delivery" || key === "Confirm delivery") {
         let receipt;
         try {
-          const {v,r,s:part}=Signature.from(req.headers["x-delivery"]);
-          receipt=await mine(s.as(9).deliverySigned(voucher,key==="Confirm delivery",v,r,part));
-        }catch{return send(400,{error:"Delivery decision rejected. Check the holder, receipt and deadline."});}
-        record(key,receipt);
+          const { v, r, s: part } = Signature.from(req.headers["x-delivery"]);
+          receipt = await mine(
+            s
+              .as(9)
+              .deliverySigned(voucher, key === "Confirm delivery", v, r, part),
+          );
+        } catch {
+          return send(400, {
+            error:
+              "Delivery decision rejected. Check the holder, receipt and deadline.",
+          });
+        }
+        record(key, receipt);
       } else if (key === "Sign") {
         if (reviewers.length !== 3)
           return send(409, { error: "No wallet round" });
@@ -315,8 +366,7 @@ createServer(async (req, res) => {
           record(key, e.receipt);
         }
       }
-    } else if (req.method !== "GET" || req.url !== "/state")
-      return send(404, {});
+    } else return send(404, {});
     send(200, await snapshot());
   } catch (e) {
     console.error(e.message);

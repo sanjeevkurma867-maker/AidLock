@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
+import * as ethers from "ethers";
 import { Wallet, Interface, id } from "ethers";
 import { digest } from "./signing/round.mjs";
 import { createServer } from "node:net";
@@ -30,6 +31,10 @@ try {
       }
     });
   });
+  if (process.argv.includes("--benchmark")) {
+    const { benchmark } = await import("./benchmark.mjs");
+    await benchmark(origin);
+  }
   if (process.argv.includes("--with-smoke")) {
     const smoke = spawn(process.execPath, ["smoke.mjs"], {
       env: { ...process.env, PORT: String(port) },
@@ -86,6 +91,17 @@ try {
       assert.deepEqual(result.audit.warnings, []);
     }
   };
+  async function checkReaders() {
+    const copies = await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const res = await fetch(origin + "/state");
+        assert.equal(res.status, 200);
+        return res.json();
+      }),
+    );
+    for (const copy of copies) assert.deepEqual(copy, state);
+  }
+  await checkReaders();
   const seats = [
     Wallet.createRandom(),
     Wallet.createRandom(),
@@ -93,12 +109,14 @@ try {
   ];
   const join = (i) => ({ "x-address": seats[i].address });
   await post("Join", join(0));
+  await checkReaders();
   await post("Join", join(0), 400);
   await post("Issue V07", {}, 409);
   await post("Join", join(1));
   const old = state.contract;
   await post("Join", join(2));
   assert.notEqual(old, state.contract);
+  await checkReaders();
   await post("Issue V07", { "x-round": old }, 409);
   const holder = Wallet.createRandom();
   const signConsent = new Function(
@@ -188,6 +206,7 @@ try {
   const dispute = await decision(false);
   await post("Confirm delivery", dispute, 400);
   await post("Dispute delivery", dispute);
+  await checkReaders();
   await post("Dispute delivery", dispute, 400);
   await post("Confirm delivery", oldConfirmation, 400);
   await post("Pay B");
@@ -252,7 +271,7 @@ try {
 
   // Independent second round: the beneficiary never receives the kit.
   await post("New round");
-  await post("Issue to holder", {"x-holder": holder.address});
+  await post("Issue to holder", { "x-holder": holder.address });
   await post("Allow A", await consent("Allow A"));
   await post("Claim at A");
   await post("Dispute delivery", await decision(false));
@@ -265,21 +284,120 @@ try {
   assert.equal(state.log[0].ok, false);
   await post("Advance 1h");
   await post("Refund");
-  assert.deepEqual(state.balances,[0,10,0,90]);
+  assert.deepEqual(state.balances, [0, 10, 0, 90]);
   await post("End review");
-  await post("Confirm delivery",lateConfirmation,400);
+  await checkReaders();
+  await post("Confirm delivery", lateConfirmation, 400);
   await post("Release A");
-  assert.deepEqual(state.balances,[10,0,0,90]);
+  assert.deepEqual(state.balances, [10, 0, 0, 90]);
   await post("Refund");
-  assert.deepEqual(state.balances,[0,0,0,100]);
+  assert.deepEqual(state.balances, [0, 0, 0, 100]);
   await post("Pay A");
-  assert.equal(state.log[0].ok,false);
-  assert.equal(state.report.counts.DeliveryConfirmed,0);
-  assert.equal(state.report.counts.DeliveryDisputed,1);
-  assert.equal(state.report.counts.Paid,0);
-  assert.equal(state.report.counts.ReserveReleased,1);
+  assert.equal(state.log[0].ok, false);
+  assert.equal(state.report.counts.DeliveryConfirmed, 0);
+  assert.equal(state.report.counts.DeliveryDisputed, 1);
+  assert.equal(state.report.counts.Paid, 0);
+  assert.equal(state.report.counts.ReserveReleased, 1);
   await verify(state.report);
-  console.log("PASS: dispute before sealing, two votes, no delivery, full refund and verified report");
+  await checkReaders();
+  console.log(
+    "PASS: dispute before sealing, two votes, no delivery, full refund and verified report",
+  );
+
+  // Run the actual wallet handlers with a new tab context on each reconnect.
+  // Only the extension, UI notifications and browser library loader are simulated.
+  await post("New round");
+  const beneficiary = Wallet.createRandom();
+  const simulateTab = () => {
+    const listeners = new Map();
+    let account = beneficiary,
+      network = "0x539",
+      afterPrompt = () => {};
+    const provider = {
+      isMetaMask: true,
+      on: (name, fn) => listeners.set(name, fn),
+      removeListener: (name) => listeners.delete(name),
+      async request({ method, params }) {
+        if (method === "eth_accounts" || method === "eth_requestAccounts")
+          return [account.address];
+        if (method === "eth_chainId") return network;
+        assert.equal(method, "eth_signTypedData_v4");
+        assert.equal(params[0], account.address);
+        const { domain, types, message, primaryType } = JSON.parse(params[1]);
+        const sig = await account.signTypedData(
+          domain,
+          { [primaryType]: types[primaryType] },
+          message,
+        );
+        afterPrompt();
+        return sig;
+      },
+    };
+    const source = ["external", "consent", "wallet"]
+      .map((name) => readFileSync("ui/" + name + ".js", "utf8"))
+      .join("\n");
+    const app = new Function(
+      "window",
+      "walletLibrary",
+      "digest",
+      source +
+        `
+let state;
+    function render(){}
+    function notify(){}
+    return {connectExternal,walletHeaders,detachExternal,set:s=>state=s,active:()=>connectedHolder(state)};`,
+    )({ ethereum: provider }, async () => ethers, digest);
+    app.set(state);
+    return {
+      ...app,
+      select: (a) => (account = a),
+      switchDuringSign: () =>
+        (afterPrompt = () => {
+          network = "0x1";
+          listeners.get("chainChanged")?.(network);
+        }),
+    };
+  };
+  let tab = simulateTab();
+  await tab.connectExternal();
+  await post("Issue to MetaMask", await tab.walletHeaders("Issue to MetaMask"));
+  assert.equal(state.externalHolder, true);
+  assert.equal(state.holderWallet, beneficiary.address);
+  tab = simulateTab();
+  assert.equal(tab.active(), false);
+  tab.select(seats[0]);
+  await assert.rejects(tab.connectExternal(), /original beneficiary/);
+  tab.select(beneficiary);
+  await tab.connectExternal();
+  assert.equal(tab.active(), true);
+  tab.switchDuringSign();
+  await assert.rejects(tab.walletHeaders("Allow A"), /disconnected|1337/);
+  assert.equal(tab.active(), false);
+  tab = simulateTab();
+  await tab.connectExternal();
+  await post("Allow A", await tab.walletHeaders("Allow A"));
+  await post("Claim at A");
+  await post("Seal A");
+  await post("Review A · R1");
+  await post("Review A · R2");
+  tab = simulateTab();
+  await tab.connectExternal();
+  await post("Dispute delivery", await tab.walletHeaders("Dispute delivery"));
+  await post("Pay A");
+  assert.equal(state.log[0].ok, false);
+  tab = simulateTab();
+  await tab.connectExternal();
+  await post("Confirm delivery", await tab.walletHeaders("Confirm delivery"));
+  await post("Pay A");
+  assert.deepEqual(state.balances, [90, 0, 10, 0]);
+  await verify(state.report);
+  await checkReaders();
+  await post("New round");
+  await checkReaders();
+  assert.equal(state.externalHolder, false);
+  console.log(
+    "PASS: simulated MetaMask holder reconnect, wrong account, network switch, dispute and settlement",
+  );
 } finally {
   child.kill();
 }

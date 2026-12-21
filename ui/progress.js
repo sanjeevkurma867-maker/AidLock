@@ -51,8 +51,8 @@ function milestones(s, selected) {
     if (!s.issued)
       return result(
         s.wallets.length
-          ? "Reviewers registered. Issue V07."
-          : "Start a one-tab demo with local test accounts.",
+          ? "Reviewers registered. Choose a holder wallet below to require delivery confirmation."
+          : "Issue V07 for a one-tab demo, or open Wallet options to require holder confirmation.",
         "desk",
       );
     return result(
