@@ -8,7 +8,7 @@ const btn = (op, label = op, highlight = false) =>
   label +
   "</button>";
 const sample = "AidLock | Flood relief | V07 | kits=1";
-const colors = ["#3959db", "#efad42", "#119479", "#94a3be"];
+const colors = ["#7b9dff", "#ffbd57", "#47d7aa", "#b7c4da"];
 let state,
   digest = "",
   fileName = "",
@@ -102,8 +102,20 @@ function showProgress(s) {
   const { rows, text, target } = milestones(s, digest);
   el("journey").hidden = false;
   el("guidance").textContent = text;
+  const ready = target === "desk" && !s.issued && !s.closed;
+  el("issue").hidden = !ready;
+  el("jump").hidden = ready;
+  const toggle = el("wallet-toggle");
+  toggle.hidden = !ready || !!s.wallets.length;
+  if (toggle.hidden) toggle.setAttribute("aria-expanded", "false");
+  el("wallet-panel").hidden =
+    !s.wallets.length && toggle.getAttribute("aria-expanded") !== "true";
   el("jump").dataset.target = target;
   el("jump").textContent = target === "audit" ? "View ledger ↓" : "Show step ↓";
+  const expired = s.closed && !s.partners.some((p) => p.won);
+  const current = rows.findIndex(
+    (row, i) => !row.done && (!expired || i === 5),
+  );
   el("steps").replaceChildren(
     ...rows.map(({ label, hashes, done }, i) => {
       const item = document.createElement("li");
@@ -111,6 +123,8 @@ function showProgress(s) {
       title.textContent = (done ? "✓ " : i + 1 + " · ") + label;
       item.append(title);
       if (done) item.className = "done";
+      if (i === current && !s.audit.warnings.length)
+        item.setAttribute("aria-current", "step");
       if (hashes.length) {
         const proof = document.createElement("button");
         proof.dataset.proof = hashes.join(",");
@@ -124,12 +138,9 @@ function showProgress(s) {
           label + " transactions, " + proof.textContent,
         );
         item.append(proof);
-      } else {
+      } else if (expired && i < 5) {
         const status = document.createElement("small");
-        status.textContent =
-          !s.partners.some((p) => p.won) && s.closed && i < 5
-            ? "Skipped"
-            : "Pending";
+        status.textContent = "Skipped";
         item.append(status);
       }
       return item;
@@ -194,39 +205,35 @@ function render(s) {
       : s.issued
         ? "Authorize either partner for ten minutes. Only one can claim the kit."
         : "Issue this voucher to let the holder authorize a partner.";
-  el("desk").innerHTML =
-    (!s.issued && !s.closed
-      ? "<p>" + btn("Issue V07", "Issue V07", true) + "</p>"
-      : "") +
-    p
-      .map((x, j) => {
-        const n = "AB"[j];
-        return (
-          '<div class="partner"><div class="flex"><span class="avatar">' +
-          n +
-          "</span><div><b>NGO " +
-          n +
-          '</b><div class="muted">' +
-          (x.won
-            ? "1 kit claimed"
-            : s.closed
-              ? "Closed"
-              : w
-                ? "Voucher used"
-                : x.allowed
-                  ? "Authorized"
-                  : "No consent") +
-          '</div></div></div><div class="buttons">' +
-          (s.issued && !w && !s.closed
-            ? btn("Allow " + n, x.allowed ? "Renew" : "Allow")
-            : "") +
-          (s.issued && !s.closed && x.allowed
-            ? btn("Claim at " + n, w ? "Test duplicate" : "Claim kit", !w)
-            : "") +
-          "</div></div>"
-        );
-      })
-      .join("");
+  el("desk").innerHTML = p
+    .map((x, j) => {
+      const n = "AB"[j];
+      return (
+        '<div class="partner"><div class="flex"><span class="avatar">' +
+        n +
+        "</span><div><b>NGO " +
+        n +
+        '</b><div class="muted">' +
+        (x.won
+          ? "1 kit claimed"
+          : s.closed
+            ? "Closed"
+            : w
+              ? "Voucher used"
+              : x.allowed
+                ? "Authorized"
+                : "No consent") +
+        '</div></div></div><div class="buttons">' +
+        (s.issued && !w && !s.closed
+          ? btn("Allow " + n, x.allowed ? "Renew" : "Allow")
+          : "") +
+        (s.issued && !s.closed && x.allowed
+          ? btn("Claim at " + n, w ? "Test duplicate" : "Claim kit", !w)
+          : "") +
+        "</div></div>"
+      );
+    })
+    .join("");
   const matches = w?.sealed && digest === w.receipt;
   const mismatch = w?.sealed && !matches;
   el("match").className = mismatch ? "bad" : matches ? "good" : "muted";
@@ -508,6 +515,12 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.id === "wallet-toggle") {
+      const open = b.getAttribute("aria-expanded") !== "true";
+      b.setAttribute("aria-expanded", String(open));
+      el("wallet-panel").hidden = !open;
+      return;
+    }
     if (b.id === "jump" || b.dataset.proof) {
       const proofs = b.dataset.proof?.split(",");
       const page = proofs ? "activity" : "overview";

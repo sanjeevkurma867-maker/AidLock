@@ -35,7 +35,7 @@ Select **2 approved** in the progress bar to inspect both reviewer transactions.
 
 ## Optional MetaMask reviewer
 
-1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
+1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Open **Wallet options**, choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
 2. Select that network, choose **Connect MetaMask** and **Register connected wallet** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
 3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer to unlock payout.
 
@@ -43,7 +43,7 @@ The tests use a simulated wallet provider with real signatures on local Ganache.
 
 ## Recommended demo · one contract from redemption to payment
 
-1. Open the main dashboard in three tabs. Before issuing the voucher, click **Join with test wallet** once per tab. Keep tabs open without reloading. The third registration deploys the funded contract with three fixed reviewer addresses. Anyone can inspect the activity in a fourth tab.
+1. Open the main dashboard in three tabs. Before issuing the voucher, open **Wallet options** and click **Join with test wallet** once per tab. Keep tabs open without reloading. The third registration deploys the funded contract with three fixed reviewer addresses. Anyone can inspect the activity in a fourth tab.
 2. Issue V07, authorize both NGOs, claim at B and try a duplicate at A. Expect 10 test wei reserved. Seal the one-kit sample under Evidence.
 3. In a registered tab, try the altered receipt. Approval disappears. Restore the matching sample and sign. Try an early payout. It should revert. Use another registered tab to sign the same receipt. If using a custom file, select the identical bytes in both tabs.
 4. Pay B once, verify both signers under Activity, and export the audit. Advance the clock and refund the remaining 90. No real money is used. The temporary wallet is lost on reload. A new round clears local history.

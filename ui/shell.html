@@ -64,9 +64,14 @@
       <section id="journey" aria-label="Voucher progress" hidden>
         <ol id="steps"></ol>
         <div class="flex"><strong id="guidance" aria-live="polite"></strong>
-          <button id="jump">Show step ↓</button></div>
+          <div class="buttons">
+            <button id="wallet-toggle" aria-expanded="false" aria-controls="wallet-panel" hidden>Wallet options</button>
+            <button id="issue" class="primary" data-op="Issue V07" hidden>Issue V07</button>
+            <button id="jump">Show step ↓</button>
+          </div>
+        </div>
       </section>
-      <section class="wallet-panel">
+      <section class="wallet-panel" id="wallet-panel" hidden>
         <div class="flex"><h2 id="mode">Approval mode</h2><div id="wallet-actions" class="buttons"></div></div>
         <p id="mode-info"></p><div id="roster" class="buttons"></div>
       </section>

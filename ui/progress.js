@@ -48,7 +48,7 @@ function milestones(s, selected) {
       return result(
         s.wallets.length
           ? "Reviewers registered. Issue V07."
-          : "For a one-tab demo, issue V07 using local test accounts.",
+          : "Start a one-tab demo with local test accounts.",
         "desk",
       );
     return result(
