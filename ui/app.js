@@ -71,7 +71,13 @@ function activity() {
           Number(x.gas).toLocaleString("en-US") +
           " gas</span></span>" +
           tag(x.ok ? "Confirmed" : "Reverted", x.ok ? "good" : "bad") +
-          "</summary><small>Transaction hash</small><code>" +
+          "</summary>" +
+          (state.showcase && !x.ok
+            ? x.action === "Claim at B"
+              ? "<p>NGO A had already redeemed V07. The second claim could not reserve another 10 test wei.</p>"
+              : "<p>Two reviewers approved, but the beneficiary disputed delivery. The contract kept 10 test wei in reserve.</p>"
+            : "") +
+          "<small>Transaction hash</small><code>" +
           x.hash +
           "</code><small>Sender</small><code>" +
           x.sender +
@@ -161,13 +167,16 @@ function showProgress(s) {
 function render(s) {
   if (state && state.contract !== s.contract) clearVerification();
   state = s;
+  document.body.classList.toggle("showcase", !!s.showcase);
   renderWallet(s);
   showProgress(s);
   const { audit: a, partners: p } = s;
   el("address").textContent = s.contract;
-  el("storage-mode").textContent = s.persistent
-    ? "Saved locally"
-    : "Temporary session";
+  el("storage-mode").textContent = s.showcase
+    ? "Read-only rehearsal"
+    : s.persistent
+      ? "Saved locally"
+      : "Temporary session";
   el("network").textContent = "Local EVM · Block " + a.block;
   el("held").textContent = a.held;
   let sum = 0;
@@ -624,6 +633,16 @@ document.onclick = (e) => {
   run(async () => {
     if (b.id === "verify-live" || b.id === "verify-altered")
       return verifyInBrowser(b.id === "verify-altered" ? "altered" : "live");
+    if (b.id === "reverts") {
+      el("filter").value = "Reverted";
+      el("search").value = "";
+      history.pushState(null, "", "#activity");
+      route();
+      for (const item of el("log").querySelectorAll("details"))
+        item.open = true;
+      el("activity-panel").scrollIntoView({ block: "start" });
+      return;
+    }
     if (b.id === "wallet-toggle") {
       const open = b.getAttribute("aria-expanded") !== "true";
       b.setAttribute("aria-expanded", String(open));

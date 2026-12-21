@@ -24,10 +24,10 @@ async function stop() {
   child.kill("SIGKILL");
   await stopped;
 }
-async function launch() {
+async function launch(options = []) {
   child = spawn(
     process.execPath,
-    ["server.mjs", ...(resume ? ["--resume"] : [])],
+    ["server.mjs", ...(resume ? ["--resume"] : []), ...options],
     {
       env: { ...process.env, PORT: String(port), AIDLOCK_HOME: home },
       stdio: ["ignore", "pipe", "inherit"],
@@ -431,6 +431,39 @@ let state;
   console.log(
     "PASS: simulated MetaMask holder reconnect, wrong account, network switch, dispute and settlement",
   );
+  if (!resume && !process.argv.includes("--benchmark")) {
+    await stop();
+    await launch(["--showcase"]);
+    state = await (await fetch(origin + "/state")).json();
+    assert.equal(state.showcase, true);
+    assert.equal(state.persistent, false);
+    assert.deepEqual(
+      state.log.filter((t) => !t.ok).map((t) => t.action),
+      ["Pay A", "Claim at B"],
+    );
+    assert.deepEqual(state.balances, [0, 0, 10, 90]);
+    assert.deepEqual(
+      state.report.transfers.map((t) => t.amountWei),
+      ["10", "90"],
+    );
+    const progress = [];
+    await verifyReport(state.report, origin + "/rpc", (stage) =>
+      progress.push(stage),
+    );
+    assert.deepEqual(progress, [
+      "block",
+      "deployment",
+      "events",
+      "escrow",
+      "report",
+    ]);
+    await post("New round", {}, 403);
+    await post("Refund", {}, 403);
+    await checkReaders();
+    console.log(
+      "PASS: read-only rehearsal, two blocked transactions and five verification stages",
+    );
+  }
   if (resume) {
     await stop();
     const checkpoint = pathJoin(home, String(port), "campaign.json");

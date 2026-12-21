@@ -113,13 +113,15 @@ function renderWallet(s) {
       );
     })
     .join("");
-  el("mode-footer").textContent = s.externalHolder
-    ? "Local demo · Holder signs through MetaMask. The server relays consent."
-    : s.holderWallet
-      ? "Local demo · Holder signs in the issuing tab. The server relays consent."
-      : n
-        ? "Local test · One person can open multiple tabs. The server controls the other roles."
-        : "Local demo · Server-controlled roles";
+  el("mode-footer").textContent = s.showcase
+    ? "Local rehearsal · Generated test wallets signed the consent, reviews and delivery."
+    : s.externalHolder
+      ? "Local demo · Holder signs through MetaMask. The server relays consent."
+      : s.holderWallet
+        ? "Local demo · Holder signs in the issuing tab. The server relays consent."
+        : n
+          ? "Local test · One person can open multiple tabs. The server controls the other roles."
+          : "Local demo · Server-controlled roles";
 }
 function voteControls(s, w) {
   const seat = mySeat(s);

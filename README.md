@@ -27,6 +27,18 @@ From the directory containing package.json run:
 
 Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If Ganache reports a missing native µWS binding on Node 24 it uses its JavaScript fallback. Wait for the local URL. Stop with Control-C.
 
+## Judge walkthrough
+
+Run `npm run demo:showcase` and open [the read-only rehearsal](http://127.0.0.1:4400/). No extension or account setup is required. Startup deploys a fresh local contract and runs the transactions with generated test wallets. Each restart creates a different history. Keep the process running while verifying exports.
+
+1. Start with the 100 test wei deposit. The final balance shows 10 paid, 90 refunded and zero held.
+2. Choose **Inspect both blocked transactions**. NGO B had permission but tried to redeem a voucher NGO A had already claimed. The second failed transaction shows what happened when NGO A requested payment during a delivery dispute.
+3. Return to **Overview**. Use the block links under **Review** and **Pay** to inspect approvals and the single payout. In **Activity**, choose **All outcomes** to see the beneficiary confirmation between the failed payment and the successful one.
+4. Open **Verify** and choose **Verify current report**. The browser replays the event history, checks the deployment and compares the escrow, transfers and report fields. Expand **Test an altered payout** and choose **Check altered copy**. Adding one test wei to the copy fails the final comparison. The original campaign stays unchanged.
+5. To check an earlier block, use **Save settlement report** under Ledger check in the active campaign and choose **Open JSON** under Verify. Use the compact settlement file. The full audit export includes extra fields. The file stays in the browser.
+
+This walkthrough uses a local node and simulated participants. Matching records establish consistency with that node. They do not establish physical delivery or independent human identities. Use `npm run dev` for a separate interactive campaign.
+
 ## Resume a local campaign
 
 Run `npm run demo:resume` and open http://127.0.0.1:4399. Look for **Saved locally** beside the campaign name. Stop with Control-C. Run the same command with the same storage directory and port to reopen the campaign. Use the RPC URL shown under **Network setup** for that port. The ordinary `npm run dev` session stays temporary on 4398.
@@ -89,6 +101,8 @@ A signature records the holder’s statement. It cannot establish physical deliv
 3. Refresh the page and reconnect the same account. Check the voucher, NGO and contract in each signing prompt. If using a custom receipt, reselect the identical file to verify it. A different account cannot take over consent or delivery.
 
 Reconnection works while the server keeps the same round. A reset discards the campaign. Use saved mode to retain it across server restarts. AidLock does not store the MetaMask key or recover lost accounts.
+
+All local modes use chain ID 1337. AidLock checks the wallet’s deployment receipt against the campaign address when connecting and around signature requests. Use the exact RPC URL in **Network setup** for the chosen port.
 
 ## Optional MetaMask reviewer
 

@@ -9,7 +9,12 @@ import { audit } from "./audit.mjs";
 import { randomBytes } from "node:crypto";
 import { setup, mine } from "./chain.mjs";
 const persistent = process.argv.includes("--resume");
-const port = Number(process.env.PORT || (persistent ? 4399 : 4398));
+const showcase = process.argv.includes("--showcase");
+if (showcase && persistent)
+  throw Error("Showcase requires a disposable chain.");
+const port = Number(
+  process.env.PORT || (showcase ? 4400 : persistent ? 4399 : 4398),
+);
 const host = "127.0.0.1:" + port;
 
 let store,
@@ -133,6 +138,7 @@ async function snapshot() {
   const anchor = await s.provider.getBlock(ledger.block);
   return {
     persistent,
+    showcase,
     wallets: reviewers,
     audit: ledger,
     report: ledger.warnings.length
@@ -176,6 +182,10 @@ async function start() {
   } else {
     await reset();
     await checkpoint();
+  }
+  if (showcase) {
+    const { rehearse } = await import("./showcase.mjs");
+    await rehearse(await snapshot(), handleAction);
   }
   ready = true;
   console.log("http://" + host);
@@ -387,6 +397,11 @@ const server = createServer(async (req, res) => {
       return send(500, { error: "Could not read the campaign block." });
     }
   }
+  if (showcase)
+    return send(403, {
+      error:
+        "Read-only rehearsal. Use a temporary campaign for new transactions.",
+    });
   busy = true;
   try {
     if (reading) await reading;

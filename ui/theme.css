@@ -854,3 +854,6 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
   #steps {gap:6px}
   #steps li {font-size:12px}
 }
+
+#rehearsal,.showcase #reset,.showcase #wallet-panel,.showcase [data-op] {display:none}
+.showcase.overview #rehearsal {display:block;margin-bottom:16px;border-left:4px solid var(--blue)}
