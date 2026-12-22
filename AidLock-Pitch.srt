@@ -1,0 +1,144 @@
+1
+00:00:00,000 --> 00:00:07,146
+A family displaced by flooding can collect one food kit from either of two relief centres.
+
+2
+00:00:07,146 --> 00:00:14,015
+Two reviewers approve a claim. The family says the kit never arrived. Who gets paid?
+
+3
+00:00:14,015 --> 00:00:21,624
+AidLock gives both centres a shared Solidity contract. The sponsor funds it before any claims.
+
+4
+00:00:21,624 --> 00:00:29,624
+A protected voucher adds one condition. The recipient must confirm delivery before the centre can withdraw.
+
+5
+00:00:29,624 --> 00:00:36,711
+Here are two recorded runs on local Ethereum test chains. Each starts with one hundred test wei.
+
+6
+00:00:36,711 --> 00:00:44,276
+A kit costs ten. The contract holds the deposit and enforces the same rules for both centres.
+
+7
+00:00:44,276 --> 00:00:51,667
+The holder signs a short-lived permission for each eligible centre. In this example, both have permission.
+
+8
+00:00:51,667 --> 00:00:58,972
+A holder can revoke permission before a claim. A counter prevents an old signature from restoring it.
+
+9
+00:00:58,972 --> 00:01:07,320
+The contract checks the holder’s consent and marks the voucher as used. Ten moves from available to reserved.
+
+10
+00:01:07,320 --> 00:01:14,972
+Notice the total in escrow. All one hundred units are still there. The claim has paid nobody.
+
+11
+00:01:14,972 --> 00:01:22,711
+The second centre also has consent. But the voucher is already used, so its transaction reverts.
+
+12
+00:01:22,711 --> 00:01:29,928
+Compare the reserve with the previous step. It stays at ten. No second reimbursement is created.
+
+13
+00:01:29,928 --> 00:01:37,059
+The centre seals a digital fingerprint of its receipt. The browser calculates the fingerprint locally.
+
+14
+00:01:37,059 --> 00:01:45,450
+Change the sample from one kit to two and the fingerprint changes. Matching bytes alone cannot prove delivery.
+
+15
+00:01:45,450 --> 00:01:51,580
+Two distinct reviewer addresses approve the same receipt for the same centre and amount.
+
+16
+00:01:51,580 --> 00:01:59,233
+These are generated test wallets. A real relief programme would need to check who controls each address.
+
+17
+00:01:59,233 --> 00:02:06,276
+The beneficiary signs a dispute. The centre tries to withdraw even though confirmation is missing.
+
+18
+00:02:06,276 --> 00:02:14,015
+The contract rejects the withdrawal. Both reviewer votes remain on record, and the money stays locked.
+
+19
+00:02:14,015 --> 00:02:20,841
+Here are the two runs side by side. Each sponsor still has one hundred units in escrow.
+
+20
+00:02:20,841 --> 00:02:27,928
+The recipient’s next decision separates the outcomes. Follow the ten reserved units in each run.
+
+21
+00:02:27,928 --> 00:02:34,450
+In the first run, the family receives the kit and confirms the sealed receipt with a fresh signature.
+
+22
+00:02:34,450 --> 00:02:41,754
+Now the centre can withdraw ten. The reserve falls to zero and ninety remains for the sponsor.
+
+23
+00:02:41,754 --> 00:02:48,798
+When the claim window closes, the sponsor withdraws the unused ninety. The escrow is empty.
+
+24
+00:02:48,798 --> 00:02:56,972
+The original hundred now has two destinations. Ten went to the centre and ninety returned to the sponsor.
+
+25
+00:02:56,972 --> 00:03:04,972
+In the second run, the beneficiary never confirms delivery. After claims close, ninety can still be refunded.
+
+26
+00:03:04,972 --> 00:03:11,928
+The disputed ten stays in escrow through the review period. Neither party can take it early.
+
+27
+00:03:11,928 --> 00:03:19,667
+The local demo advances the chain clock. Twenty-four hours after claims close, the review period ends.
+
+28
+00:03:19,667 --> 00:03:26,363
+Releasing the reserve makes ten available. Look at the refund total. It is still ninety.
+
+29
+00:03:26,363 --> 00:03:32,624
+The sponsor makes a separate withdrawal. The two refunds now add up to the full deposit.
+
+30
+00:03:32,624 --> 00:03:39,667
+The centre receives zero in this run. Even with two approvals, there was no delivery confirmation.
+
+31
+00:03:39,667 --> 00:03:47,841
+Both escrows are empty. The confirmed delivery paid the centre ten. The unresolved case paid it zero.
+
+32
+00:03:47,841 --> 00:03:54,450
+In the dashboard, select any checkpoint to inspect its transaction receipt and the balance change.
+
+33
+00:03:54,450 --> 00:04:02,624
+The verifier rebuilds balances from contract events, then compares them with storage, transfers and escrow.
+
+34
+00:04:02,624 --> 00:04:11,754
+Change the reported payout from ten to eleven. The comparison rejects that extra unit. The original funds never move.
+
+35
+00:04:11,754 --> 00:04:20,972
+AidLock checks the payment rules. A real programme still has to verify eligibility, delivery and the people behind wallets.
+
+36
+00:04:20,972 --> 00:04:30,000
+One voucher can fund at most one payout. The records show why payment happened, or why it stayed blocked.
+

@@ -1,0 +1,40 @@
+{
+  "schema": "aidlock/settlement-v1",
+  "chainId": "1337",
+  "contract": "0xae7d1cD6501e607A406fbB2C9E10Dfea147c16E1",
+  "deployment": "0x5c25555aa958e5ebbc2c8886626085146595e787a9db3fe3871785402485b01f",
+  "block": 19,
+  "blockHash": "0xd7c287ab7443622a1d0646606f58d15b2eaf742dc95f701746130be501f23cb1",
+  "depositWei": "100",
+  "heldWei": "0",
+  "balancesWei": {
+    "available": "0",
+    "reserved": "0",
+    "paid": "0",
+    "refunded": "100"
+  },
+  "counts": {
+    "Issued": 1,
+    "Redeemed": 1,
+    "DeliveryRequired": 1,
+    "DeliveryDisputed": 1,
+    "DeliveryConfirmed": 0,
+    "Sealed": 1,
+    "Approved": 2,
+    "Paid": 0,
+    "ReserveReleased": 1,
+    "Refunded": 2
+  },
+  "transfers": [
+    {
+      "kind": "Refunded",
+      "amountWei": "90",
+      "transaction": "0xf68a7a69b48b7639bef82c692206e393b4c1fa7518b69a61767c6c9e9f552bfc"
+    },
+    {
+      "kind": "Refunded",
+      "amountWei": "10",
+      "transaction": "0x2308100cf70dd4d3fc6de12f6b3887143c86d172f889e9132b078af50a0e44c0"
+    }
+  ]
+}

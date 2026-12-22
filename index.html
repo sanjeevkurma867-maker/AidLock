@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AidLock · Follow a relief payment</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0d3038;--muted:#47636a;--line:#d4e1df;--green:#006b57;--mint:#82ebc1}
+body{margin:0;background:#f6f9f8;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main,nav,footer{width:min(1140px,91%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,footer,.row,.actions,.brand{display:flex;align-items:center;gap:20px}
+nav{min-height:76px;gap:32px}
+a{color:var(--green);text-decoration:none;font-weight:600}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+nav a{font-size:15px;color:var(--ink)}
+.brand{font-weight:780;font-size:24px;letter-spacing:-1px;gap:8px;margin-right:auto}
+button{cursor:pointer;color:inherit;font:inherit}
+:focus-visible{outline:3px solid #ea9b25;outline-offset:4px}
+.hero{display:grid;grid-template-columns:1fr 1.08fr;gap:6%;align-items:center;padding:clamp(36px,5vw,72px) 0}
+small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(42px,4.7vw,65px);line-height:1.04;letter-spacing:-.055em;margin:16px 0 22px;text-wrap:balance}
+h1 span{color:var(--green)}
+p{color:var(--muted)}
+.intro p{font-size:18px;max-width:46ch}
+.actions{margin-top:28px;flex-wrap:wrap;gap:14px 22px}
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:14px;border-radius:9px;background:var(--green);color:white;padding:13px 20px}
+.primary:hover{background:#005242;text-decoration:none}
+.ledger{background:#0c3039;color:white;border-radius:22px;padding:clamp(20px,2.6vw,34px);box-shadow:0 18px 35px -22px #10343860}
+.row,footer{justify-content:space-between}
+.ledger small{color:#b4d6d5}
+.ledger .row{font-size:14px}
+.switch{display:flex;margin:20px 0 24px;background:#06232c;padding:5px;border-radius:12px}
+.switch button{border:0;background:transparent;flex:1;padding:10px 4px;border-radius:8px;font-size:14px;font-weight:650;color:#c5ddde;min-height:44px}
+.switch [aria-pressed=true]{background:var(--mint);color:#062e2b}
+.amounts{display:grid;grid-template-columns:1fr 1fr;gap:18px;color:#c2d9d9;font-size:14px}
+.amounts b{display:block;color:white;font-size:44px;line-height:1.2;letter-spacing:-.04em}
+.bar{height:12px;background:#a8c4ff;display:flex;border-radius:5px;overflow:hidden;margin:15px 0 20px}
+#paidBar{background:var(--mint);transition:width .3s}
+.amounts div:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mint);margin-right:7px}
+.amounts div+div:before{background:#a8c4ff}
+.ledger p{color:#e4f0ef;font-size:15px;min-height:3.1em}
+.ledger a{color:var(--mint);display:inline-block;margin-top:12px}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.16;letter-spacing:-.04em}
+.proof{border-top:1px solid var(--line);padding:36px 0}
+.proof .row{flex-wrap:wrap;gap:10px;margin-bottom:20px}
+.trail{display:grid;grid-template-columns:repeat(3,1fr);background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.trail a{display:flex;flex-direction:column;gap:8px;padding:24px;color:var(--ink)}
+.trail a+a{border-left:1px solid var(--line)}
+.trail a:hover{background:#edf7f3;text-decoration:none}
+.trail p{font-size:15px;font-weight:400;flex:1}
+.trail strong{font-size:19px;letter-spacing:-.025em}
+.trail span{color:var(--green);font-size:14px;margin-top:8px}
+.trail small{color:#954413}
+.trail a:last-child small{color:var(--green)}
+#pitch{border-top:1px solid var(--line);padding:40px 0;display:grid;grid-template-columns:1.9fr 1fr;gap:36px;align-items:center}
+video{width:100%;aspect-ratio:16/9;background:var(--ink);border-radius:14px}
+#pitch h2{margin:10px 0 18px}
+#pitch button{display:flex;width:100%;align-items:center;gap:18px;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;text-align:left;font-size:15px}
+#pitch button:hover,#pitch button[aria-current]{color:var(--green);font-weight:650}
+time{color:var(--green);font:600 13px monospace}
+aside,footer{font-size:14px;color:var(--muted)}
+aside{max-width:88ch;padding-bottom:30px}
+footer{padding:22px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+@media(max-width:850px){.hero,#pitch{grid-template-columns:1fr;gap:26px}.trail{grid-template-columns:1fr}.trail a+a{border-left:0;border-top:1px solid var(--line)}.intro p{max-width:64ch}.ledger p{min-height:0}nav{gap:18px}.hero{padding:32px 0}}
+@media(max-width:560px){nav{gap:12px;min-height:62px}nav a{font-size:13px}.brand{font-size:20px}.brand svg{width:24px}nav .source{display:none}.intro p{font-size:16px}h1{font-size:39px}.actions{font-size:14px;margin-top:20px}.primary{padding:12px 14px}.amounts{gap:8px;font-size:13px}.ledger .row{gap:6px;font-size:13px}.switch button{font-size:13px}.trail a{padding:18px}.proof,#pitch{padding:26px 0}.row small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#paidBar{transition:none}}
+</style>
+<header><nav aria-label="Project"><a class="brand" href="./"><svg width="31" height="35" viewBox="0 0 32 36" aria-hidden="true"><path fill="#086b63" d="M16 0 31 6V20L16 36 1 20V6Z"/><path fill="white" d="M6 19 16 8l10 11-4 4-6-7-6 7Z"/><path fill="#a5efce" d="m12 25 4-5 4 5-4 4Z"/></svg>AidLock</a><a href="demo/index.html">Dashboard</a><a href="#pitch">Video pitch</a><a class="source" href="https://github.com/sanjeevkurma867-maker/AidLock">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div class="intro"><small>Flood relief &nbsp; / &nbsp; Food voucher V07</small>
+<h1>Two approvals.<br><span>Who gets paid?</span></h1>
+<p>Two reviewers approved a food kit. The family says it never arrived. AidLock keeps the payment locked until the family confirms delivery or the review period ends.</p>
+<div class="actions"><a class="primary" href="demo/compare.html#step-4">Compare outcomes →</a><a href="#pitch">Watch pitch · 4:30</a></div></div>
+<div class="ledger">
+<div class="row"><small>Final settlement</small><span>100 test wei deposited</span></div>
+<div class="switch" role="group" aria-label="Choose a recorded outcome"><button aria-pressed="true">Delivery confirmed</button><button aria-pressed="false">Dispute unresolved</button></div>
+<div aria-live="polite" aria-atomic="true">
+<div class="amounts"><div>Paid to centre<b id="paid"></b></div><div>Back to sponsor<b id="refund"></b></div></div>
+<div class="bar" aria-hidden="true"><div id="paidBar"></div></div>
+<p id="explain"></p><a id="receipt"></a></div>
+</div></section>
+<section class="proof"><div class="row"><h2>Follow the evidence</h2><a href="demo/index.html#verify">Verify the report →</a></div>
+<div class="trail">
+<a href="demo/index.html?block=9#verify"><small>Claim rejected</small><strong>One kit, two centres</strong><p>The second centre tried to redeem the same voucher. The reserve stayed at 10 test wei.</p><span>Inspect block 9 →</span></a>
+<a href="demo/index.html?block=14#verify"><small>Payment blocked</small><strong>The family disputes delivery</strong><p>Both votes were valid. Without the recipient’s confirmation the centre could withdraw nothing.</p><span>Inspect block 14 →</span></a>
+<a href="demo/unresolved.html?block=18#verify"><small>Reserve released</small><strong>The deadline passes</strong><p>After the review period, the sponsor can recover the remaining 10 test wei in a second refund.</p><span>Inspect block 18 →</span></a>
+</div></section>
+<section id="pitch"><video controls playsinline preload="metadata" aria-label="AidLock narrated pitch" poster="poster.jpg" src="AidLock-Pitch.mp4"></video>
+<div><small>Project pitch · 4:30</small><h2>One voucher, one payout</h2>
+<button data-second="0"><time>0:00</time>The family’s decision</button>
+<button data-second="59"><time>0:59</time>Stopping duplicate claims</button>
+<button data-second="119"><time>1:59</time>Why the payment freezes</button>
+<button data-second="148"><time>2:28</time>Comparing both outcomes</button>
+<button data-second="234"><time>3:54</time>Checking for altered reports</button>
+</div></section>
+<aside><strong>What the blockchain proves</strong> · Both centres share one Solidity contract. Each can check the same redemption and payout history without relying on the other centre’s database. These are recorded local Ethereum runs with test wallets. The records show how the payment rules worked. They cannot establish physical delivery or identity.</aside>
+</main>
+<footer><a href="https://github.com/sanjeevkurma867-maker/AidLock">Source and setup ↗</a><a href="AidLock-Pitch.srt" download>Captions ↓</a><a href="demo/compare.html">Replay from funding →</a></footer>
+<script>
+const outcomes = [{"paid":"10","refund":"90","block":16},{"paid":"0","refund":"100","block":19}];
+const select = document.querySelector.bind(document);
+const choices = document.querySelectorAll('.switch button');
+function display(i){
+  const {paid,refund,block}=outcomes[i];
+  choices.forEach((item,n)=>item.setAttribute('aria-pressed',String(i===n)));
+  select('#paid').textContent=paid;
+  select('#refund').textContent=refund;
+  select('#paidBar').style.width=paid+'%';
+  select('#explain').textContent=i?'The family never confirmed delivery. The sponsor recovered 90 first, then 10 after the deadline.':'The family confirmed delivery with a fresh signature. The centre received one payment and the sponsor recovered the balance.';
+  select('#receipt').href='demo/'+(i?'unresolved':'index')+'.html?block='+block+'#verify';
+  select('#receipt').textContent=(i?'Check final refund':'Check centre payout')+' · Block '+block+' →';
+}
+choices.forEach((item,i)=>item.onclick=()=>display(i));
+display(0);
+const movie=select('video'), chapters=[...document.querySelectorAll('[data-second]')];
+chapters.forEach(item=>item.onclick=()=>{
+  movie.currentTime=Number(item.dataset.second);
+  movie.scrollIntoView({block:'center'});
+  movie.play().catch(()=>movie.controls=true);
+});
+movie.ontimeupdate=()=>{
+  const active=chapters.filter(item=>Number(item.dataset.second)<=movie.currentTime).pop();
+  chapters.forEach(item=>item===active?item.setAttribute('aria-current','true'):item.removeAttribute('aria-current'));
+};
+if(location.hash==='#pitch')select('#pitch').scrollIntoView();
+</script>
+</html>
