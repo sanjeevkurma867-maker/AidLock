@@ -55,3 +55,58 @@ test("Two approvals cannot override missing delivery",()=>{
  partner.delivery=3;
  assert.equal(status(false).verdict,'Ready for payout');
 });
+
+const {approvalProofs, reviewStatus} = new Function(
+  readFileSync("ui/reviewer.js", "utf8") + ";return {approvalProofs, reviewStatus}",
+)();
+function proofRound() {
+  return {
+    wallets: ["one", "two", "three"],
+    partners: [{won: true, sealed: true, address: "ngo", receipt: "sealed", reviewers: [true, true, false]}],
+    audit: {
+      warnings: [],
+      history: [{event: "Approved", block: 11, hash: "tx", fields: {
+        ngo: "ngo", receipt: "sealed", reviewerAddress: "two",
+      }}],
+    },
+    log: [{ok: true, block: 11, hash: "tx", sender: "relay", action: "Review A · R1"}],
+  };
+}
+
+test("Reviewer links follow the approval event, even when a relayer submits it", () => {
+  const s = proofRound();
+  assert.deepEqual(approvalProofs(s), [null, {block: 11, hash: "tx"}, null]);
+  s.wallets = [];
+  assert.deepEqual(approvalProofs(s), [null, null, null]);
+  s.log[0].sender = "two";
+  s.log[0].action = "Review A · R2";
+  assert.deepEqual(approvalProofs(s), [null, {block: 11, hash: "tx"}, null]);
+});
+
+test("Unrelated, unconfirmed and inconsistent evidence never generates approval links", () => {
+  for (const change of [
+    s => s.log[0].ok = false,
+    s => s.log[0].block++,
+    s => s.log[0].hash = "wrong",
+    s => s.audit.warnings.push("mismatch"),
+    s => s.audit.history[0].fields.receipt = "other",
+    s => s.audit.history[0].fields.ngo = "other",
+    s => s.audit.history[0].fields.reviewerAddress = "unknown",
+    s => s.partners[0].reviewers[1] = false,
+  ]) {
+    const s = proofRound();
+    change(s);
+    assert.deepEqual(approvalProofs(s), [null, null, null]);
+  }
+});
+
+test("A paid claim can have a different local file without reopening payment", () => {
+  const s = proofRound();
+  const batch = s.partners[0];
+  Object.assign(batch, {settled: true, votes: 2});
+  const decision = reviewDecision(s, "different");
+  assert.equal(decision.verdict, "Paid");
+  assert.deepEqual(reviewStatus(...decision.checks[2], batch), ["Mismatch", "bad"]);
+  assert.deepEqual(reviewStatus("Holder confirmed delivery", false, {delivery: 2}), ["Disputed", "bad"]);
+  assert.deepEqual(reviewStatus("Ledger reconciled", false, batch), ["Check ledger", "bad"]);
+});

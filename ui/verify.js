@@ -27,6 +27,8 @@ function clearVerification() {
   for (const item of el("verify-steps").children)
     item.removeAttribute("data-status");
   el("verified-summary").hidden = true;
+  el("verified-transfers").hidden = true;
+  el("verified-transfers").replaceChildren();
   el("verify-result").textContent = "Ready to check";
   el("verify-result").className = "";
   el("verify-detail").textContent =
@@ -134,6 +136,10 @@ async function verifyInBrowser(mode, file) {
       change.append(caption, impact);
       summary.append(change);
     }
+    const units = document.createElement("strong");
+    units.className = "balance-units";
+    units.textContent = "Balances in test wei";
+    summary.append(units);
     for (const [label, value] of [
       ["Available", matched.balancesWei.available],
       ["Reserved", matched.balancesWei.reserved],
@@ -145,27 +151,38 @@ async function verifyInBrowser(mode, file) {
       const cell = document.createElement("div"),
         amount = document.createElement("b");
       amount.textContent = value;
-      cell.append(label, amount, "test wei");
+      cell.append(label, amount);
       summary.append(cell);
     }
     const hash = document.createElement("code");
     hash.textContent = matched.blockHash;
-    summary.append(hash);
+    const details = document.createElement("details");
+    const label = document.createElement("summary");
+    label.textContent = "Block hash";
+    details.append(label, hash);
+    summary.append(details);
+    renderTransfers(matched, latest);
     summary.hidden = false;
-    if (mode === "history" && view === "verify")
-      title.closest("section").scrollIntoView({ block: "nearest" });
+    if (mode !== "history" && current.log.some((row) => row.block === matched.block))
+      el("history-block").value = String(matched.block);
   } catch (e) {
     const pending = steps.find((item) => !item.hidden && !item.dataset.status);
     if (pending) pending.dataset.status = "fail";
-    title.textContent =
-      mode === "altered" &&
-      e.message === "Report differs from on-chain settlement"
-        ? "Altered payout detected"
-        : mode === "history" ? "Block not verified" : "Report not verified";
+    const altered = mode === "altered" &&
+      e.message === "Report differs from on-chain settlement";
+    title.textContent = altered ? "Altered payout detected"
+      : mode === "history" ? "Block not verified" : "Report not verified";
     title.className = "unmatched";
-    detail.textContent = String(
-      e.message || "Could not read this block.",
-    ).slice(0, 200);
+    detail.textContent = altered
+      ? "The copy claims 1 test wei more than the recorded payout. No funds moved. Verify the current report to restore the original figures."
+      : String(e.message || "Could not read this block.").slice(0, 200);
+  } finally {
+    if (view === "verify") {
+      const panel = title.closest("section");
+      const rect = panel.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > window.innerHeight)
+        panel.scrollIntoView({ block: "start" });
+    }
   }
 }
 document.getElementById("verify-file").onchange = (e) => {
@@ -175,3 +192,40 @@ document.getElementById("verify-file").onchange = (e) => {
 };
 
 document.getElementById("history-block").onchange = clearVerification;
+
+// Only reconstructed events populate these rows. An uploaded report never
+// supplies labels, amounts or links to the activity log.
+function renderTransfers(report, latest) {
+  const panel = el("verified-transfers");
+  const title = document.createElement("h3");
+  title.className = "proof-heading";
+  title.textContent = "Transfers through block " + report.block;
+  panel.append(title);
+  if (!report.transfers.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No payout or refund recorded yet.";
+    panel.append(empty);
+  }
+  for (const transfer of report.transfers) {
+    const tx = latest.log.find((entry) => entry.ok &&
+      entry.hash === transfer.transaction && entry.block <= report.block);
+    const line = document.createElement(tx ? "button" : "div");
+    line.className = "transfer";
+    const amount = document.createElement("strong");
+    amount.textContent = transfer.amountWei + " test wei";
+    const label = transfer.kind === "Paid" ? "NGO payout" : "Sponsor refund";
+    line.append(label, amount);
+    if (tx) {
+      line.dataset.proof = transfer.transaction;
+      const link = document.createElement("span");
+      link.textContent = "Block " + tx.block + " →";
+      line.append(link);
+    } else {
+      const code = document.createElement("code");
+      code.textContent = transfer.transaction;
+      line.append(code);
+    }
+    panel.append(line);
+  }
+  panel.hidden = false;
+}

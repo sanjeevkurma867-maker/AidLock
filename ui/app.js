@@ -371,7 +371,9 @@ function render(s) {
       ? "Check the selected file before sealing."
       : matches
         ? "✓ Exact match with the sealed receipt."
-        : "Receipt mismatch. Select the original file to resume review.";
+        : w.settled
+          ? "This file differs from the sealed receipt. The recorded payout is unchanged."
+          : "Receipt mismatch. Select the original file to resume review.";
   el("name").textContent = fileName;
   el("digest").textContent = digest;
   el("sealed").innerHTML = w?.sealed
@@ -458,23 +460,33 @@ function render(s) {
     decision.verdict,
     lapsed || decision.verdict === "Pending" ? "" : "good",
   );
-  el("checks").innerHTML = decision.checks
-    .map(
-      ([name, pass]) =>
-        '<div class="flex">' +
-        name +
-        tag(pass ? "Passed" : "Pending", pass ? "good" : "") +
-        "</div>",
-    )
-    .join("");
-  el("votes").innerHTML = decision.votes
-    .map((yes, index) =>
-      tag(
-        "R" + (index + 1) + (yes ? " approved" : " waiting"),
-        yes ? "good" : "",
-      ),
-    )
-    .join("");
+  el("checks").replaceChildren(...decision.checks.map(([name, pass]) => {
+    const [text, tone] = reviewStatus(name, pass, w);
+    const row = document.createElement("div");
+    row.className = "flex";
+    const status = document.createElement("span");
+    status.className = "tag " + tone;
+    status.textContent = text;
+    row.append(name, status);
+    return row;
+  }));
+  const proofs = approvalProofs(s);
+  el("votes").replaceChildren(...decision.votes.map((yes, index) => {
+    const proof = proofs[index];
+    const node = document.createElement(proof ? "button" : "span");
+    const role = "R" + (index + 1);
+    node.className = "tag" + (yes ? " good" : "");
+    if (proof) {
+      node.dataset.proof = proof.hash;
+      node.textContent = role + " · Block " + proof.block + " →";
+      node.setAttribute("aria-label", role + " approval at block " + proof.block);
+    } else {
+      node.textContent = role + (yes ? " approved" :
+        w?.votes >= 2 ? " not needed" :
+        lapsed ? " did not vote" : " waiting");
+    }
+    return node;
+  }));
   el("next-review").textContent = decision.next;
   el("round").innerHTML = tag(
     s.closed ? "Closed" : "Open",

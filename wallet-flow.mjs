@@ -484,6 +484,15 @@ let state;
     await launch(["--showcase"]);
     state = await (await fetch(origin + "/state")).json();
     assert.equal(state.showcase, true);
+    const approvalProofs = new Function(
+      readFileSync("ui/reviewer.js", "utf8") + ";return approvalProofs",
+    )();
+    const approvals = approvalProofs(state);
+    assert.equal(approvals[2], null);
+    for (const seat of [0, 1]) {
+      const vote = state.log.find((tx) => tx.reviewer === state.wallets[seat]);
+      assert.deepEqual(approvals[seat], { hash: vote.hash, block: vote.block });
+    }
     assert.equal(state.persistent, false);
     assert.deepEqual(
       state.log.filter((t) => !t.ok).map((t) => t.action),

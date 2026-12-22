@@ -37,3 +37,36 @@ function reviewDecision(state, selected) {
     votes: batch?.reviewers ?? [false, false, false]
   };
 }
+
+// The relayer can differ from the reviewer. Attribute a vote to the signer
+// recorded by the contract, and only link a matching confirmed transaction.
+function approvalProofs(state) {
+  const batch = state.partners.find((p) => p.won);
+  const seats = [null, null, null];
+  if (!batch?.sealed || state.audit.warnings.length) return seats;
+  const seen = new Set();
+  for (const { event, fields, hash, block } of state.audit.history) {
+    if (event !== "Approved" || fields.ngo !== batch.address ||
+        fields.receipt !== batch.receipt || !fields.reviewerAddress) continue;
+    const row = state.log.find((tx) => tx.ok && tx.hash === hash && tx.block === block);
+    if (!row || seen.has(fields.reviewerAddress)) continue;
+    let seat = state.wallets.indexOf(fields.reviewerAddress);
+    if (!state.wallets.length && row.sender === fields.reviewerAddress) {
+      const match = /^Review [AB] · R([123])$/.exec(row.action);
+      if (match) seat = Number(match[1]) - 1;
+    }
+    if (seat < 0 || seat >= seats.length || !batch.reviewers[seat] || seats[seat]) continue;
+    seen.add(fields.reviewerAddress);
+    seats[seat] = { hash, block };
+  }
+  return seats;
+}
+
+function reviewStatus(name, passed, batch) {
+  if (passed) return ["Passed", "good"];
+  if (name === "Selected file matches" && batch?.sealed) return ["Mismatch", "bad"];
+  if (name === "Ledger reconciled") return ["Check ledger", "bad"];
+  if (name === "Holder confirmed delivery" && batch?.delivery === 2) return ["Disputed", "bad"];
+  if (batch?.released) return ["Not met", ""];
+  return ["Pending", ""];
+}
