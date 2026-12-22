@@ -17,7 +17,9 @@ let state,
   stale = true,
   view = "overview",
   timer,
-  readTime = 0;
+  readTime = 0,
+  polling = false,
+  actionVersion = 0;
 const tag = (s, t = "") => '<span class="tag ' + t + '">' + s + "</span>";
 function notify(text, error = false) {
   clearTimeout(timer);
@@ -201,6 +203,23 @@ function showProgress(s) {
     }),
   );
 }
+function renderRehearsal(s) {
+  const steps = rehearsalSteps(s);
+  el("rehearsal").hidden = !steps.length;
+  el("case-steps").replaceChildren(...steps.map((step) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.dataset.rebuild = String(step.block);
+    button.className = step.ok ? "released" : "blocked";
+    const label = document.createElement("span");
+    label.textContent = "Block " + step.block + " ↗";
+    const title = document.createElement("strong");
+    title.textContent = step.title;
+    button.append(label, title, step.description);
+    item.append(button);
+    return item;
+  }));
+}
 function render(s) {
   if (state && state.contract !== s.contract) clearVerification();
   if (
@@ -213,6 +232,7 @@ function render(s) {
   document.body.classList.toggle("showcase", !!s.showcase);
   renderWallet(s);
   showProgress(s);
+  renderRehearsal(s);
   const { audit: a, partners: p } = s;
   el("address").textContent = s.contract;
   el("storage-mode").textContent = s.showcase
@@ -520,6 +540,7 @@ function selectSample(altered) {
 const original = () => selectSample(false);
 async function run(fn) {
   if (busy) return;
+  actionVersion++;
   lock(true);
   try {
     await fn();
@@ -580,6 +601,9 @@ async function snapshot(op, retries = 3) {
   return r.json();
 }
 async function request(op, background = false) {
+  const version = actionVersion;
+  // A foreground action supersedes any pending refresh, including its errors.
+  const superseded = () => background && version !== actionVersion;
   try {
     if (op) {
       const before = await snapshot();
@@ -600,6 +624,7 @@ async function request(op, background = false) {
       }
     }
     const s = await snapshot(op);
+    if (superseded()) return;
     const changed =
       stale ||
       s.contract !== state?.contract ||
@@ -635,6 +660,7 @@ async function request(op, background = false) {
       );
     }
   } catch (e) {
+    if (superseded()) return;
     if (e.walletOnly) throw e;
     warn(
       op
@@ -676,8 +702,10 @@ document.onclick = (e) => {
   if (!b || b.closest("dialog")) return;
   run(async () => {
     if (b.dataset.rebuild) {
-      history.pushState(null, "", "#verify");
-      route();
+      if (view !== "verify") {
+        history.pushState(null, "", "#verify");
+        route();
+      }
       el("history-block").value = b.dataset.rebuild;
       return verifyInBrowser("history");
     }
@@ -887,9 +915,14 @@ document.onclick = (e) => {
     await request(op);
   });
 };
-function poll() {
-  if (busy || document.hidden || Date.now() - readTime < 1500) return;
-  run(() => request(null, true));
+async function poll() {
+  if (busy || polling || document.hidden || Date.now() - readTime < 1500) return;
+  polling = true;
+  try {
+    await request(null, true);
+  } finally {
+    polling = false;
+  }
 }
 setInterval(poll, 4000);
 document.addEventListener("visibilitychange", poll);

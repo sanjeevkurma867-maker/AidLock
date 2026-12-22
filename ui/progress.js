@@ -120,3 +120,26 @@ function milestones(s, selected) {
     "audit",
   );
 }
+
+// Only the scripted, read-only campaign has this sequence of outcomes.
+function rehearsalSteps(s) {
+  if (!s?.showcase || !s.report || s.audit.warnings.length) return [];
+  const cases = [
+    ["Claim at B", false, "Duplicate blocked", "NGO A claimed first. The same voucher could not fund a second kit."],
+    ["Pay A", false, "Payment frozen", "Two reviewers approved, but the beneficiary disputed delivery."],
+    ["Pay A", true, "Payment released", "The beneficiary confirmed receipt. NGO A withdrew its payment."],
+    ["Refund", true, "Balance returned", "After expiry, the sponsor recovered the unused funds."],
+  ];
+  let previous = 0;
+  const steps = [];
+  for (const [action, ok, title, description] of cases) {
+    const matches = s.log.filter((row) => row.action === action && row.ok === ok);
+    if (matches.length !== 1) return [];
+    const { block } = matches[0];
+    if (!Number.isSafeInteger(block) || block <= previous || block > s.audit.block)
+      return [];
+    steps.push({ block, ok, title, description });
+    previous = block;
+  }
+  return steps;
+}

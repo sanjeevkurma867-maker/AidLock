@@ -90,7 +90,10 @@
             <li data-check="report">Report fields and transfers</li>
           </ol>
           <div id="verified-summary" hidden></div>
-          <button id="save-rebuilt" hidden>Save rebuilt report</button>
+          <div class="buttons result-actions">
+            <button id="next-check" class="primary" hidden></button>
+            <button id="save-rebuilt" hidden>Save rebuilt report</button>
+          </div>
         </section>
       </div>
       <section class="balance" id="balance" aria-label="Campaign balances">
@@ -107,10 +110,16 @@
         </div>
         <div id="metrics"></div>
       </section>
-      <section id="rehearsal">
-        <div class="flex"><h2>One kit, one payout</h2><a href="#verify">Verify settlement →</a></div>
-        <p>Both NGOs had consent. NGO A claimed first, so the contract rejected B’s duplicate claim. A delivery dispute blocked payment even after two approvals. The beneficiary then confirmed receipt and unlocked 10 test wei.</p>
-        <button id="reverts">Inspect both blocked transactions</button>
+      <section id="rehearsal" hidden aria-labelledby="case-heading">
+        <div class="flex">
+          <h2 id="case-heading">One kit, one payout</h2>
+          <a href="#verify">Verify settlement →</a>
+        </div>
+        <ol id="case-steps"></ol>
+        <div class="flex">
+          <span class="muted">Select a block to compare balances before and after.</span>
+          <button id="reverts">Inspect both blocked transactions</button>
+        </div>
       </section>
       <section id="journey" aria-label="Voucher progress" hidden>
         <ol id="steps"></ol>

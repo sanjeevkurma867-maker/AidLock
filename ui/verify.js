@@ -21,6 +21,8 @@ function updateHistory(s) {
 function clearVerification() {
   rebuiltReport = undefined;
   el("save-rebuilt").hidden = true;
+  el("next-check").hidden = true;
+  delete el("next-check").dataset.rebuild;
   el("verify-steps").lastElementChild.hidden = false;
   for (const item of el("verify-steps").children)
     item.removeAttribute("data-status");
@@ -110,6 +112,17 @@ async function verifyInBrowser(mode, file) {
     if (reference) {
       rebuiltReport = matched;
       el("save-rebuilt").hidden = false;
+    }
+    if (mode === "history") {
+      const checkpoints = rehearsalSteps(latest);
+      const index = checkpoints.findIndex((step) => step.block === matched.block);
+      if (index >= 0 && index + 1 < checkpoints.length) {
+        const next = checkpoints[index + 1];
+        const control = el("next-check");
+        control.textContent = "Next · " + next.title + " →";
+        control.dataset.rebuild = String(next.block);
+        control.hidden = false;
+      }
     }
     const summary = el("verified-summary");
     summary.replaceChildren();

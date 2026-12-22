@@ -128,3 +128,58 @@ test("An expired claim points to reserve release, then tracks both refunds", () 
   assert.deepEqual(milestones(s).rows[5].hashes, ["first", "last"]);
   assert.match(milestones(s).text, /Expired without payout/);
 });
+
+test("Rehearsal checkpoints follow actual block heights and hide ambiguous histories", () => {
+  const steps = new Function(
+    readFileSync("ui/progress.js", "utf8") + ";return rehearsalSteps",
+  )();
+  const campaign = {
+    showcase: true, report: {}, audit: { block: 30, warnings: [] },
+    log: [
+      { action: "Refund", block: 30, ok: true },
+      { action: "Pay A", block: 27, ok: true },
+      { action: "Pay A", block: 25, ok: false },
+      { action: "Claim at B", block: 12, ok: false },
+    ],
+  };
+  assert.deepEqual(steps(campaign).map((s) => s.block), [12, 25, 27, 30]);
+  for (const patch of [
+    { showcase: false }, { report: null },
+    { audit: { block: 30, warnings: ["inconsistent"] } },
+    { log: campaign.log.slice(1) },
+    { log: [...campaign.log, campaign.log[0]] },
+    { log: [{ ...campaign.log[0], block: 26 }, ...campaign.log.slice(1)] },
+  ]) assert.deepEqual(steps({ ...campaign, ...patch }), []);
+});
+
+test("A slow refresh never locks controls or replaces a newer action", async () => {
+  const app = readFileSync("ui/app.js", "utf8");
+  const part = (a,b) => app.slice(app.indexOf(a), app.indexOf(b, app.indexOf(a)));
+  const make = new Function("snapshot", "lock", "warn", "render", `
+    let actionVersion = 0, polling = false, busy = false, readTime = 0;
+    const document = {hidden:false};
+    ${part("async function run(", "function warn(")}
+    ${part("async function request(", "function ask(")}
+    ${part("async function poll(", "setInterval(poll")}
+    return {poll, run};
+  `);
+  for (const fail of [false, true]) {
+    let complete, calls = 0;
+    const locks = [];
+    const { poll, run } = make(
+      () => new Promise((resolve, reject) => {
+        calls++;
+        complete = () => fail ? reject(Error("late")) : resolve({});
+      }),
+      (flag) => locks.push(flag), assert.fail, assert.fail,
+    );
+    const pending = poll();
+    await poll();
+    assert.equal(calls, 1);
+    assert.deepEqual(locks, []);
+    await run(async () => {});
+    complete();
+    await pending;
+    assert.deepEqual(locks, [true, false]);
+  }
+});
