@@ -48,16 +48,17 @@ async function verifyInBrowser(mode, file) {
     const current = await snapshot();
     if (!current.report) throw Error("Campaign audit unavailable.");
     let report = current.report,
-      reference = false;
+      reference = false,
+      parent;
     if (mode === "history") {
       if (current.contract !== state?.contract)
         throw Error("Campaign changed. Refresh before rebuilding.");
-      ({ report, reference } = await historicalReference(
+      ({ report, reference, parent } = await historicalReference(
         current,
         Number(el("history-block").value),
         location.origin + "/rpc",
       ));
-      el("verify-source").textContent = "Rebuilt from block " + report.block;
+      el("verify-source").textContent = el("history-block").selectedOptions[0].text;
     }
     if (mode === "file") {
       if (!file.size || file.size > 262144)
@@ -83,8 +84,17 @@ async function verifyInBrowser(mode, file) {
     const matched = await check(report, location.origin + "/rpc", (step) => {
       steps.find((item) => item.dataset.check === step).dataset.status = "pass";
     });
+    let impact;
+    if (parent) {
+      detail.textContent = "Checking the previous block…";
+      const before = await verify.reconstruct(parent, location.origin + "/rpc");
+      const changes = balanceChanges(before, matched);
+      impact = changes.length
+        ? changes.join("  ·  ") + " test wei"
+        : "No change to campaign balances";
+    }
     const latest = await snapshot();
-    if (latest.contract !== matched.contract)
+    if (latest.contract !== matched.contract || latest.report?.deployment !== matched.deployment)
       throw Error("Campaign changed. Check again.");
     title.textContent =
       (reference ? "Rebuilt from block " : "Report matches block ") +
@@ -103,6 +113,14 @@ async function verifyInBrowser(mode, file) {
     }
     const summary = el("verified-summary");
     summary.replaceChildren();
+    if (impact) {
+      const change = document.createElement("div");
+      change.className = "block-impact";
+      const caption = document.createElement("span");
+      caption.textContent = "Block " + parent.block + " → " + matched.block + " · excludes network fees";
+      change.append(caption, impact);
+      summary.append(change);
+    }
     for (const [label, value] of [
       ["Available", matched.balancesWei.available],
       ["Reserved", matched.balancesWei.reserved],
@@ -121,6 +139,8 @@ async function verifyInBrowser(mode, file) {
     hash.textContent = matched.blockHash;
     summary.append(hash);
     summary.hidden = false;
+    if (mode === "history" && view === "verify")
+      title.closest("section").scrollIntoView({ block: "nearest" });
   } catch (e) {
     const pending = steps.find((item) => !item.hidden && !item.dataset.status);
     if (pending) pending.dataset.status = "fail";
@@ -128,7 +148,7 @@ async function verifyInBrowser(mode, file) {
       mode === "altered" &&
       e.message === "Report differs from on-chain settlement"
         ? "Altered payout detected"
-        : "Report not verified";
+        : mode === "history" ? "Block not verified" : "Report not verified";
     title.className = "unmatched";
     detail.textContent = String(
       e.message || "Could not read this block.",

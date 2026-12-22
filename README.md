@@ -139,6 +139,8 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 
 ## Follow a dispute through the ledger
 
+Expand a transaction in **Activity** and select **Check balance changes**. The browser reconstructs the selected block and its parent, even when the parent has no transaction in the activity list. Changes cover all transactions in that block and exclude network fees. The funding block establishes the opening balance. In the rehearsal, compare the blocked payout with the successful payment and the refund.
+
 On **Verify**, choose an action in **Balances after an action** and click **Rebuild from block**. Use the action names because block numbers can vary across campaigns. The browser reads the selected block hash, replays events and checks escrow at that height. **Save rebuilt report** exports the reconstructed result for a later comparison.
 
 | Look for this action in the rehearsal | Available | Reserved | Paid | Refunded | Held |

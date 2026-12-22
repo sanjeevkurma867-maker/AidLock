@@ -26,7 +26,8 @@ function readEvidence(value, current) {
   };
 }
 async function historicalReference(current, block, url) {
-  if (!current.log.some((entry) => entry.block === block))
+  const entry = current.log.find((row) => row.block === block);
+  if (!entry)
     throw Error("Select an action from the current campaign.");
   const response = await fetch(url, {
     method: "POST",
@@ -45,8 +46,33 @@ async function historicalReference(current, block, url) {
   if (id !== 1 || !result || Number(BigInt(result.number)) !== block)
     throw Error("Node could not confirm this block.");
   const { chainId, contract, deployment } = current.report;
-  return readEvidence(
+  if (!result.transactions?.includes(entry.hash))
+    throw Error("This transaction is missing from the selected block.");
+  const selected = readEvidence(
     { chainId, contract, deployment, block, blockHash: result.hash },
     current,
   );
+  // The parent may be an empty block with no entry in the activity log.
+  if (entry.hash !== deployment) {
+    selected.parent = readEvidence(
+      { chainId, contract, deployment, block: block - 1, blockHash: result.parentHash },
+      current,
+    ).report;
+  }
+  return selected;
+}
+
+function balanceChanges(before, after) {
+  if (
+    before.block + 1 !== after.block ||
+    before.chainId !== after.chainId ||
+    before.contract !== after.contract ||
+    before.deployment !== after.deployment
+  ) throw Error("Cannot compare these campaign blocks.");
+  return ["available", "reserved", "paid", "refunded"].flatMap((key) => {
+    const delta = BigInt(after.balancesWei[key]) - BigInt(before.balancesWei[key]);
+    if (!delta) return [];
+    const label = key[0].toUpperCase() + key.slice(1);
+    return [label + (delta > 0n ? " +" : " ") + delta];
+  });
 }

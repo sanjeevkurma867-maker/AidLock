@@ -78,7 +78,7 @@ function activity() {
           "</code><small>Sender</small><code>" +
           x.sender +
           (x.reviewer ? "<br>Reviewer " + x.reviewer : "") +
-          "</code></details>"
+          '</code><button data-rebuild="' + x.block + '">Check balance changes</button></details>'
         );
       })
       .join("") || "<p>No transactions match these filters.</p>";
@@ -675,6 +675,12 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.dataset.rebuild) {
+      history.pushState(null, "", "#verify");
+      route();
+      el("history-block").value = b.dataset.rebuild;
+      return verifyInBrowser("history");
+    }
     if (b.id === "history-run") return verifyInBrowser("history");
     if (b.id === "save-rebuilt" && rebuiltReport)
       return saveJson(

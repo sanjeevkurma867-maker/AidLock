@@ -494,9 +494,9 @@ let state;
       state.report.transfers.map((t) => t.amountWei),
       ["10", "90"],
     );
-    const { readEvidence, historicalReference } = new Function(
+    const { readEvidence, historicalReference, balanceChanges } = new Function(
       readFileSync("ui/history.js", "utf8") +
-        "\nreturn {readEvidence,historicalReference}",
+        "\nreturn {readEvidence,historicalReference,balanceChanges}",
     )();
     const { chainId, contract, deployment, block, blockHash } = state.report;
     const anchor = { chainId, contract, deployment, block, blockHash };
@@ -520,7 +520,7 @@ let state;
       /Select an action/,
     );
     for (const row of state.log) {
-      const { report } = await historicalReference(state, row.block, endpoint);
+      const { report, parent } = await historicalReference(state, row.block, endpoint);
       const stages = [];
       const reconstructed = await verifyReport.reconstruct(
         report,
@@ -528,6 +528,20 @@ let state;
         (k) => stages.push(k),
       );
       assert.deepEqual(stages, ["block", "deployment", "events", "escrow"]);
+      if (row.hash === deployment) assert.equal(parent, undefined);
+      else {
+        const before = await verifyReport.reconstruct(parent, endpoint);
+        const expectedChanges = {
+          "Claim at A": ["Available -10", "Reserved +10"],
+          "Pay A": ["Reserved -10", "Paid +10"],
+          Refund: ["Available -90", "Refunded +90"],
+        };
+        assert.deepEqual(
+          balanceChanges(before, reconstructed),
+          row.ok ? expectedChanges[row.action] ?? [] : [],
+        );
+        assert.throws(() => balanceChanges(reconstructed, before), /compare/);
+      }
       const paid = state.log.find((x) => x.action === "Pay A" && x.ok).block;
       const claim = state.log.find(
         (x) => x.action === "Claim at A" && x.ok,
