@@ -27,18 +27,30 @@ function notify(text, error = false) {
   el("msg").textContent = text;
   timer = setTimeout(() => (el("msg").textContent = ""), 4800);
 }
+let historyPage = 1, linkedProofs;
+function resetHistoryView() {
+  historyPage = 1;
+  linkedProofs = undefined;
+}
 function activity() {
   if (!state) return;
   const q = el("search").value.trim().toLowerCase(),
     filter = el("filter").value;
-  const list =
-    view === "activity"
-      ? filterTransactions(state.log, q, filter)
-      : state.log.slice(0, 5);
-  el("result-count").textContent =
-    list.length + " of " + state.log.length +
-    (state.log.length === 1 ? " transaction" : " transactions");
-  el("clear-filters").hidden = !q && filter === "All outcomes";
+  const full = view === "activity";
+  const result = full && transactionPage(state.log, q, filter, historyPage, linkedProofs);
+  const list = full ? result.rows : state.log.slice(0, 5);
+  el("page-controls").hidden = !full || result.pages === 1;
+  if (full) {
+    historyPage = result.page;
+    el("page-prev").hidden = result.page === 1;
+    el("page-next").hidden = result.page === result.pages;
+    el("page-label").textContent = "Page " + result.page + " of " + result.pages;
+    const range = result.pages > 1 ? (result.offset + 1) + "–" + (result.offset + list.length) + " of " : "";
+    el("result-count").textContent = (linkedProofs ? "Linked evidence · " : "") +
+      range + result.total + (result.total === 1 ? " transaction" : " transactions");
+    el("clear-filters").hidden = !linkedProofs && !q && filter === "All outcomes";
+    el("clear-filters").textContent = linkedProofs ? "View all" : "Clear filters";
+  }
   const open = new Set(
     [...el("log").querySelectorAll("details[open]")].map((d) => d.dataset.hash),
   );
@@ -123,6 +135,7 @@ function activity() {
   }
 }
 function route() {
+  resetHistoryView();
   view = ["activity", "evidence", "verify"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "overview";
@@ -139,7 +152,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.onhashchange = route;
-el("search").oninput = el("filter").onchange = activity;
+el("search").oninput = el("filter").onchange = () => { resetHistoryView(); activity(); };
 function showProgress(s) {
   const { rows, text, target } = milestones(s, digest);
   el("journey").hidden = false;
@@ -245,6 +258,7 @@ function render(s) {
     state.audit.block !== s.audit.block
   )
     updateHistory(s);
+  if (state?.contract !== s.contract) resetHistoryView();
   state = s;
   document.body.classList.toggle("showcase", !!s.showcase);
   renderWallet(s);
@@ -499,7 +513,10 @@ function render(s) {
   el("clock").textContent = s.closed
     ? s.balances[0]
       ? "Unreserved funds are ready to refund."
-      : "No funds available for refund."
+      : s.balances[1]
+        ? s.balances[1] + " test wei still reserved. No refund available yet."
+        : s.balances[2] + " test wei paid to relief centres · " +
+          s.balances[3] + " test wei returned to the sponsor."
     : "Advance the local clock to close claims and test the sponsor refund.";
   const pending =
     w && !w.released && (w.votes < 2 || waiting) && s.reviewDeadline;
@@ -787,7 +804,15 @@ document.onclick = (e) => {
       el("fund-guide").showModal();
       return;
     }
+    if (b.id === "page-prev" || b.id === "page-next") {
+      historyPage += b.id === "page-next" ? 1 : -1;
+      activity();
+      el("history-title").focus({ preventScroll: true });
+      el("activity-panel").scrollIntoView({ block: "start" });
+      return;
+    }
     if (b.id === "clear-filters") {
+      resetHistoryView();
       el("filter").value = "All outcomes";
       el("search").value = "";
       activity();
@@ -819,6 +844,7 @@ document.onclick = (e) => {
       }
       let target;
       if (proofs) {
+        linkedProofs = proofs;
         el("filter").value = "All outcomes";
         el("search").value = "";
         activity();

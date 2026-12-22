@@ -169,3 +169,16 @@ function filterTransactions(log, query, outcome) {
     return q.split(/\s+/).every((word) => terms.includes(word));
   });
 }
+
+// Evidence links can span several pages. Keep the linked receipts together.
+function transactionPage(log, query, outcome, requested, proofs) {
+  const matches = proofs
+    ? log.filter(row => proofs.includes(row.hash))
+    : filterTransactions(log, query, outcome);
+  const size = proofs ? Math.max(1, matches.length) : 6;
+  const pages = Math.max(1, Math.ceil(matches.length / size));
+  const page = Math.max(1, Math.min(requested, pages));
+  const offset = (page - 1) * size;
+  return { page, pages, offset, total: matches.length,
+    rows: matches.slice(offset, offset + size) };
+}

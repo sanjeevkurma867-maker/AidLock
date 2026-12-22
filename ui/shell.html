@@ -235,7 +235,7 @@
           </section>
           <section id="activity-panel">
             <div class="flex">
-              <h2>Transaction history</h2>
+              <h2 id="history-title" tabindex="-1">Transaction history</h2>
               <a id="see" href="#activity">View all →</a>
             </div>
             <div id="filters" class="buttons">
@@ -255,6 +255,11 @@
               <button id="clear-filters" hidden>Clear filters</button>
             </div>
             <div id="log"></div>
+            <div id="page-controls" role="group" aria-label="Transaction pages" hidden>
+              <button id="page-prev" aria-controls="log">← Previous</button>
+              <span id="page-label"></span>
+              <button id="page-next" aria-controls="log">Next →</button>
+            </div>
           </section>
           <section id="settlement">
             <div class="flex">

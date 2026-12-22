@@ -219,3 +219,20 @@ test("a wallet prompt cannot silently advance the reviewed block or retry a reje
   assert.equal(calls[0]["X-Expected-Block"], "old");
   assert.equal(calls[0]["X-Expected-Seats"], "1");
 });
+
+test("Activity pages preserve order, filter before slicing and group distant proofs", () => {
+  const page = new Function(readFileSync("ui/progress.js", "utf8") + ";return transactionPage")();
+  const rows = Array.from({length: 13}, (_, i) => ({
+    hash: "tx" + i, block: 13 - i, ok: i % 2 === 0, action: "Pay"
+  }));
+  const all = n => page(rows, "", "All outcomes", n);
+  assert.deepEqual([1,2,3].flatMap(n => all(n).rows), rows);
+  assert.equal(all(4).page, 3);
+  assert.equal(all(0).page, 1);
+  assert.deepEqual(page(rows, "", "Confirmed", 2).rows, [rows[12]]);
+  assert.deepEqual(page(rows, "#1", "All outcomes", 3).rows, [rows[12]]);
+  assert.equal(page(rows, "missing", "All outcomes", 2).total, 0);
+  const linked = page(rows, "", "All outcomes", 3, ["tx12", "tx0"]);
+  assert.deepEqual(linked.rows, [rows[0], rows[12]]);
+  assert.equal(linked.pages, 1);
+});
