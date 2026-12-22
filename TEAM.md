@@ -78,3 +78,16 @@ Open [Expiry](http://127.0.0.1:4412/compare.html#step-6). Select **Check receipt
 ## If judges ask for a live action
 
 Use a separate terminal and run `npm run dev`. Open [the interactive campaign](http://127.0.0.1:4398/). Under **Wallet options**, issue to a temporary holder wallet. Keep the tab open. Allow both NGOs, claim at A, seal the sample receipt and dispute delivery. Show the reserve before confirming. Follow the on-screen steps for review and withdrawal. This is a different chain from the rehearsal, so use its own report files.
+
+## Rebuild the captioned pitch draft on macOS
+
+This separate 4 minute 30 second cut uses 18 scenes. The captions in `pitch/scenes.json` are the narration for this cut. The live walkthrough above follows different timings. The graphics use recorded campaign data, including shortened transaction hashes, and are not a screen recording.
+
+Use the existing recordings if you want their hashes to stay the same. If the recordings are missing, first run `npm run build:demo`. Then run the following commands with Python 3 on a Mac with Avenir Next and Menlo available.
+
+    node check-demo.mjs --pitch-data
+    python3 -m venv /tmp/aidlock-pitch-env
+    /tmp/aidlock-pitch-env/bin/python -m pip install Pillow==13.0.0 imageio-ffmpeg==0.8.2
+    /tmp/aidlock-pitch-env/bin/python pitch/render.py
+
+The renderer writes `pitch-output/AidLock-draft.mp4` and `pitch-output/AidLock.srt`. The draft has embedded captions and no sound. For a narrated cut, record a separate voice track using the timed captions and pass its path as the last argument to the render command. The script pads or trims the track to the video length and creates `AidLock-narrated.mp4`. Listen to the whole result before sharing. Keep recordings and output files out of Git. Regenerating the demo creates new contracts, so rerun the checks and renderer together when updating the pitch.

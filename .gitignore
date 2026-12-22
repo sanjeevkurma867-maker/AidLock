@@ -5,3 +5,6 @@ node_modules/
 # Generated from ui/ by npm run build
 /index.html
 /web-demo/
+
+# Local pitch renders, including optional personal voiceover
+/pitch-output/

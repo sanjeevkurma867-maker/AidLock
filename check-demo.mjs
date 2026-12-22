@@ -86,3 +86,18 @@ if (process.argv.includes("--write-comparison"))
   writeFileSync(new URL("./web-demo/compare.html", import.meta.url), comparison);
 assert.ok(read("./web-demo/compare.html") === comparison, "Stale comparison page");
 console.log("PASS: both recorded outcomes aligned across seven stages");
+
+// A local render consumes only verified checkpoints and public event references.
+if (process.argv.includes("--pitch-data")) {
+  const { mkdirSync } = await import("node:fs");
+  const out = new URL("./pitch-output/", import.meta.url);
+  mkdirSync(out, { recursive: true });
+  const scenes = pairs.map(([state], i) => ({
+    contract: state.contract,
+    timeline: timelines[i],
+    actions: state.log.map(({ action, block, hash, ok }) => ({ action, block, hash, ok })),
+    receipt: state.audit.history.find(e => e.event === "Sealed").fields.receipt,
+    transfers: state.report.transfers,
+  }));
+  writeFileSync(new URL("runs.json", out), JSON.stringify(scenes));
+}
