@@ -1,5 +1,13 @@
 # AidLock | One voucher, one payout
 
+[Open the interactive demo](https://sanjeevkurma867-maker.github.io/AidLock/) · [Watch the 4:30 pitch](https://sanjeevkurma867-maker.github.io/AidLock/#pitch) · [Compare payouts](https://sanjeevkurma867-maker.github.io/AidLock/demo/compare.html#step-4)
+
+**Two reviewers approved the claim. The family says the food kit never arrived. Should the centre get paid?**
+
+Switch between delivery confirmed and dispute unresolved in the demo. Open the linked block to check how the same 100 test wei produced different payouts. The hosted demo replays two recorded local campaigns. To create transactions yourself, follow the local setup below.
+
+## How it works
+
 A local Solidity prototype for two NGOs sharing a food voucher programme. A voucher reserves exactly 10 test wei for one NGO. Two distinct reviewers must approve the same sealed receipt before withdrawal. A protected voucher also requires the beneficiary to sign for delivery. Inspect local transaction hashes and balances from the browser.
 
 [Project abstract](ABSTRACT.md) · [Run the live local contract](#quick-start-for-judges) · [Compare two recorded outcomes](#compare-two-recorded-outcomes)
@@ -16,7 +24,7 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Solo rehearsal](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
-The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
+The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. The narrated pitch uses recorded local transactions and a synthetic voice. Live MetaMask validation and public testnet deployment remain unverified.
 
 [Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 

@@ -9,3 +9,4 @@ node_modules/
 # Local pitch renders, including optional personal voiceover
 /pitch-output/
 /judge-output/
+/site-output/
