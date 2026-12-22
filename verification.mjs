@@ -60,6 +60,23 @@ export function createVerifier(
     const tag = toQuantity(block);
     const chainId = BigInt(await rpc("eth_chainId")).toString();
     check(chainId === report.chainId, "Wrong network");
+    const headers = new Map();
+    async function checkPosition(row) {
+      const { blockNumber, blockHash, transactionHash, transactionIndex } = row;
+      if (!headers.has(blockNumber))
+        headers.set(blockNumber, await rpc("eth_getBlockByNumber", blockNumber, false));
+      const header = headers.get(blockNumber);
+      check(
+        header.number === blockNumber &&
+          isHexString(blockHash, 32) && header.hash === blockHash &&
+          isHexString(transactionHash, 32) &&
+          Array.isArray(header.transactions) &&
+          toQuantity(transactionIndex) === transactionIndex &&
+          header.transactions[Number(transactionIndex)] === transactionHash,
+        "Transaction position mismatch",
+      );
+      return BigInt(header.timestamp);
+    }
     const confirmBlock = async () =>
       check(
         (await rpc("eth_getBlockByNumber", tag, false)).hash === blockHash,
@@ -76,6 +93,8 @@ export function createVerifier(
         BigInt(receipt.status) === 1n &&
         getAddress(receipt.contractAddress) === contract &&
         tx.blockHash === receipt.blockHash &&
+        tx.blockNumber === receipt.blockNumber &&
+        tx.transactionIndex === receipt.transactionIndex &&
         tx.input.startsWith(creation),
       "Deployment does not match compiled AidLock",
     );
@@ -90,16 +109,17 @@ export function createVerifier(
     );
     const start = Number(BigInt(receipt.blockNumber));
     check(start <= block && block - start < 8192, "Unsupported block range");
+    check(await checkPosition(receipt) < end, "Invalid deployment deadline");
     progress("deployment");
     const deposit = BigInt(tx.value),
       history = [],
       batches = new Map(),
       claimed = new Set(),
-      issued = new Set(),
+      issued = new Map(),
       required = new Set(),
       disputed = new Set(),
-      permissions = new Map(),
-      times = new Map();
+      permissions = new Map();
+    let previous = null;
     let available = deposit,
       reserved = 0n,
       paid = 0n,
@@ -115,7 +135,27 @@ export function createVerifier(
           !log.removed && getAddress(log.address) === contract,
           "Unexpected event source",
         );
+        const height = Number(log.blockNumber);
+        check(
+          height >= from && height <= Math.min(block, from + 511) &&
+            toQuantity(height) === log.blockNumber &&
+            toQuantity(log.logIndex) === log.logIndex,
+          "Event outside requested range or invalid index",
+        );
+        check(
+          !previous || height > Number(previous.blockNumber) ||
+            (height === Number(previous.blockNumber) &&
+              BigInt(log.transactionIndex) >= BigInt(previous.transactionIndex) &&
+              BigInt(log.logIndex) > BigInt(previous.logIndex)),
+          "Duplicate or out-of-order event",
+        );
+        previous = log;
+        const timestamp = await checkPosition(log);
         const { name: event, args: f } = abi.parseLog(log);
+        if (event === "Issued" || event === "Consent")
+          check(timestamp < end, "Campaign closed");
+        if (["DeliveryConfirmed", "DeliveryDisputed", "Sealed", "Approved"].includes(event))
+          check(timestamp < end + 86400n, "Review closed");
         const amount = f.amount;
         const b = batches.get(f.ngo) ?? {
           sum: 0n,
@@ -129,10 +169,10 @@ export function createVerifier(
         });
         if (event === "Issued") {
           check(!issued.has(f.voucher), "Repeated issuance");
-          issued.add(f.voucher);
+          issued.set(f.voucher, log.transactionHash);
         } else if (event === "DeliveryRequired") {
           check(
-            issued.has(f.voucher) &&
+            issued.get(f.voucher) === log.transactionHash &&
               !required.has(f.voucher) &&
               !claimed.has(f.voucher),
             "Invalid protection",
@@ -160,18 +200,13 @@ export function createVerifier(
               roles.slice(0, 2).includes(f.ngo),
             "Invalid consent",
           );
+          check(
+            f.until === 0n ||
+              (f.until > timestamp && f.until <= end && f.until <= timestamp + 900n),
+            "Invalid consent expiry",
+          );
           permissions.set(f.voucher + f.ngo, f.until);
         } else if (event === "Redeemed") {
-          if (!times.has(log.blockNumber)) {
-            const header = await rpc(
-              "eth_getBlockByNumber",
-              log.blockNumber,
-              false,
-            );
-            check(header.hash === log.blockHash, "Claim block mismatch");
-            times.set(log.blockNumber, BigInt(header.timestamp));
-          }
-          const timestamp = times.get(log.blockNumber);
           check(
             timestamp < end &&
               (permissions.get(f.voucher + f.ngo) ?? 0n) > timestamp,
@@ -220,16 +255,7 @@ export function createVerifier(
         } else if (event === "ReserveReleased") {
           const expected =
             b.votes.size < 2 ? b.sum : BigInt(b.pending.size) * price;
-          const blockHeader = await rpc(
-            "eth_getBlockByNumber",
-            log.blockNumber,
-            false,
-          );
-          check(
-            blockHeader.hash === log.blockHash &&
-              BigInt(blockHeader.timestamp) >= end + 86400n,
-            "Early release",
-          );
+          check(timestamp >= end + 86400n, "Early release");
           check(
             !b.closed && !b.released && amount > 0n && amount === expected,
             "Invalid release",
@@ -240,9 +266,7 @@ export function createVerifier(
           reserved -= amount;
           available += amount;
         } else if (event === "Refunded") {
-          const header = await rpc("eth_getBlockByNumber", log.blockNumber, false);
-          check(header.hash === log.blockHash, "Refund block mismatch");
-          check(BigInt(header.timestamp) >= end, "Refund before deadline");
+          check(timestamp >= end, "Refund before deadline");
           check(amount > 0n && amount === available, "Unexpected refund");
           available -= amount;
           refunded += amount;

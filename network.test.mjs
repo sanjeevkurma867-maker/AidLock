@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as ethers from "ethers";
+import { createVerifier } from "./verification.mjs";
+import { makeReport } from "./report.mjs";
 import ganache from "ganache";
 import { BrowserProvider, Wallet, Contract, Signature, id } from "ethers";
 import { readFileSync } from "node:fs";
@@ -144,6 +147,42 @@ test("Portable campaign on isolated chain 31337 with a read-only preview and his
     reserved: "0",
   });
   await verifyReport(report, url);
+  // Keep the report and storage unchanged. Corrupt only the RPC evidence.
+  const topic = c.interface.getEvent("Approved").topicHash;
+  const cases = [
+    ["missing approval", (logs, i) => logs.splice(i, 1), /lacks authorization/],
+    ["duplicated approval", (logs, i) => logs.splice(i, 0, logs[i]), /out-of-order/],
+    ["reversed approvals", (logs, i) => {
+      [logs[i], logs[i + 1]] = [logs[i + 1], logs[i]];
+    }, /out-of-order/],
+    ["wrong approval block", (logs, i) => {
+      logs[i].blockHash = id("other block");
+    }, /position mismatch/],
+    ["wrong approval transaction", (logs, i) => {
+      logs[i].transactionHash = logs[i + 1].transactionHash;
+    }, /position mismatch/],
+    ["out-of-range event", (logs, i) => {
+      logs[i].blockNumber = ethers.toQuantity(report.block + 1);
+    }, /outside requested range/],
+    ["overlong consent", (logs) => {
+      const consent = c.interface.getEvent("Consent").topicHash;
+      logs.find((log) => log.topics[0] === consent).data = ethers.toBeHex(ethers.MaxUint256, 32);
+    }, /Invalid consent expiry/],
+  ];
+  for (const [name, change, error] of cases) {
+    await t.test("Rejects " + name, async () => {
+      const altered = async (endpoint, options) => {
+        const response = await fetch(endpoint, options);
+        if (JSON.parse(options.body).method !== "eth_getLogs") return response;
+        const payload = await response.json();
+        const index = payload.result.findIndex((log) => log.topics[0] === topic);
+        assert.ok(index >= 0);
+        change(payload.result, index);
+        return Response.json(payload);
+      };
+      await assert.rejects(createVerifier(ethers, artifact, makeReport, altered)(report, url), error);
+    });
+  }
   await verifyReport(pending, url);
   await assert.rejects(
     verifyReport({ ...report, heldWei: "1" }, url),

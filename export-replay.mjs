@@ -49,10 +49,21 @@ export async function exportReplay(state, endpoint) {
   const source = (file) => new URL(file, import.meta.url);
   const write = (file, contents) => writeFileSync(new URL(file, out), contents);
   const expired = state.outcome === "unresolved";
+  const html = renderReplay(state, records);
+  copyFileSync(source("./node_modules/ethers/dist/ethers.min.js"), new URL("ethers.js", out));
+  copyFileSync(source("./node_modules/ethers/LICENSE.md"), new URL("ethers-LICENSE.md", out));
+  write(expired ? "unresolved.html" : "index.html", html);
+  console.log("Verified recorded replay · " + state.outcome + " · " + heights.size + " blocks");
+}
+
+export const marker = '<script type="application/json" id="aidlock-recording">';
+export function renderReplay(state, records) {
+  const expired = state.outcome === "unresolved";
   const data = JSON.stringify([state, records]).replaceAll("<", "\\u003c");
-  const html = readFileSync(source("./index.html"), "utf8")
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8")
+    .replace("<!--OUTCOMES-->", () => marker + data + "</script><!--OUTCOMES-->")
     .replace("/*REPLAY*/ window.fetch.bind(window), false",
-      () => "(" + recordedReader.toString() + ")(..." + data + "), true")
+      () => "(" + recordedReader.toString() + ')(...JSON.parse(document.getElementById("aidlock-recording").textContent)), true')
     .replace("<!--OUTCOMES-->", `<aside class="outcomes">
       <div><strong>Recorded local runs</strong> · No live network</div>
       <div class="outcome-links" role="group" aria-label="Delivery outcome">
@@ -60,8 +71,5 @@ export async function exportReplay(state, endpoint) {
         <a href="./unresolved.html" ${expired ? 'aria-current="page"' : ""}>Unresolved</a>
       </div></aside>`);
   assert.ok(html.includes(recordedReader.toString()) && !html.includes("/*REPLAY*/"));
-  copyFileSync(source("./node_modules/ethers/dist/ethers.min.js"), new URL("ethers.js", out));
-  copyFileSync(source("./node_modules/ethers/LICENSE.md"), new URL("ethers-LICENSE.md", out));
-  write(expired ? "unresolved.html" : "index.html", html);
-  console.log("Verified recorded replay · " + state.outcome + " · " + heights.size + " blocks");
+  return html;
 }

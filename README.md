@@ -48,7 +48,9 @@ Open [the comparison](http://127.0.0.1:4412/). Switch between **Confirmed** and 
 
 In **Unresolved**, select **Review expired**. The 10 reserved units become available while still in escrow. Choose **Next** to see the final withdrawal, then **Verify current report** to inspect the two refund transactions.
 
-The build deploys two disposable local contracts, records the reads needed for each action and its parent block, then checks the saved responses using the settlement verifier. Only the generated `web-demo/` directory is intended for static hosting. It contains two HTML pages, the ethers browser module and its license. No server, account, signing key or RPC service is required to view it. Serve the files over HTTP or HTTPS.
+The build deploys two disposable local contracts, records the reads needed for each action and its parent block, then checks the saved responses using the settlement verifier. Run `npm run check:demo` to recheck the existing export without starting a chain. It reads both HTML files, checks the page template and bundled ethers files, replays the recorded blocks and compares each outcome with its expected balances. It cannot establish the authenticity of the recording or prove physical delivery.
+
+Only the generated `web-demo/` directory is intended for static hosting. It contains two HTML pages, the ethers browser module and its license. No server, account, signing key or RPC service is required to view it. Serve the files over HTTP or HTTPS.
 
 The recording lets viewers check internal consistency against the captured data. It cannot independently authenticate the recording or prove a live public deployment. Use the live local commands above to generate new transactions. Block references and reports are specific to one run. Do not mix files across outcomes or rebuilds.
 
@@ -203,7 +205,7 @@ With the rehearsal still running, use the actual downloaded filename and the cor
     AIDLOCK_RPC=http://127.0.0.1:4400/rpc node network.mjs reconstruct ~/Downloads/AidLock-anchor-18.json > rebuilt.json
     node verify-report.mjs rebuilt.json http://127.0.0.1:4400/rpc
 
-The replay checks the deployment against the compiled contract, reads events in groups of 512 blocks, checks storage and reconciles the escrow. The maximum span is 8,192 blocks from deployment, inclusive. An endpoint must support historical reads for that range. The node is a trust dependency. Network traffic goes to the operator-supplied endpoint. The file cannot select an endpoint. Never send a local reference to an unrelated network.
+The replay checks the deployment against the compiled contract, reads events in groups of 512 blocks, checks the order and block transaction positions of returned events, validates consent and review deadlines, checks storage and reconciles the escrow. The maximum span is 8,192 blocks from deployment, inclusive. An endpoint must support historical reads for that range. The node is a trust dependency. Network traffic goes to the operator-supplied endpoint. The file cannot select an endpoint. Never send a local reference to an unrelated network.
 
 ## Test a different EVM network locally
 
