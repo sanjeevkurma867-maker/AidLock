@@ -33,9 +33,9 @@ Run `npm run demo:showcase` and open [the read-only rehearsal](http://127.0.0.1:
 
 On **Overview**, choose **Duplicate blocked** under **One kit, one payout**. Follow **Next** through the disputed withdrawal, the successful payment and the refund. Each checkpoint reads the block and its parent from the local node. Compare the balance changes with the final totals, then use **Verify current report** to check the full settlement.
 
-1. Start with the 100 test wei deposit. The final balance shows 10 paid, 90 refunded and zero held.
+1. Start with the 100 test wei deposit. The final balance shows 10 paid, 90 refunded and zero held. Open **Fund allocation** for definitions. Use **View evidence** on the voucher to compare the original receipt with an altered sample.
 2. Choose **Inspect both blocked transactions**. NGO B had permission but tried to redeem a voucher NGO A had already claimed. The second failed transaction shows what happened when NGO A requested payment during a delivery dispute.
-3. Return to **Overview**. Use the block links under **Review** and **Pay** to inspect approvals and the single payout. In **Activity**, choose **All outcomes** to see the beneficiary confirmation between the failed payment and the successful one.
+3. Return to **Overview**. Use the block links under **Review** and **Pay** to inspect approvals and the single payout. In **Activity**, choose **Clear filters** to see the beneficiary confirmation between the failed payment and the successful one. Search for an exact block such as `#14` or a phrase such as `blocked pay`.
 4. Open **Verify** and choose **Verify current report**. The browser replays the event history, checks the deployment and compares the escrow, transfers and report fields. Expand **Test an altered payout** and choose **Check altered copy**. Adding one test wei to the copy fails the final comparison. The original campaign stays unchanged.
 5. To check an earlier block, use **Save settlement report** under Ledger check in the active campaign and choose **Open JSON** under Verify. Use the compact settlement file. The full audit export includes extra fields. The file stays in the browser.
 

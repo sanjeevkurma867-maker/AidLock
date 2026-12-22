@@ -14,7 +14,7 @@
 }
 body {
   margin: 0;
-  background: #f3f6f5;
+  background: #f5f7f6;
   color: var(--ink);
   font:
     14px/1.5 -apple-system,
@@ -66,7 +66,7 @@ a {
 .brand {
   font-size: 23px;
   font-weight: 750;
-  letter-spacing: -1px;
+  letter-spacing: -.025em;
   color: var(--ink);
 }
 nav {
@@ -115,7 +115,7 @@ p {
 h1 {
   font-size: clamp(28px, 3.2vw, 38px);
   line-height: 1.16;
-  letter-spacing: -1.45px;
+  letter-spacing: -.035em;
   margin-top: 8px;
   font-weight: 680;
 }
@@ -220,67 +220,19 @@ dialog {
   padding: 24px;
   min-width: 0;
 }
-.balance {
-  display: flex;
-  align-items: center;
-  margin-bottom: 20px;
-  background: #102f39;
-  border-color: #102f39;
-  padding: 18px 24px;
-  color: #d4ddf1;
-  gap: 24px;
-}
-.total {
-  width: 25%;
-  gap: 16px;
-  border-right: 1px solid #435371;
-}
-#ring {
-  flex-shrink: 0;
-  height: 64px;
-  width: 64px;
-  background: var(--line);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-#ring svg {
-  width: 49px;
-  height: 49px;
-  background: #102f39;
-  color: white;
-  padding: 12px;
-  border-radius: 50%;
-}
 .value {
   color: white;
   font-variant-numeric: tabular-nums;
   font-size: 30px;
   font-weight: 650;
   line-height: 1.3;
-  letter-spacing: -1px;
+  letter-spacing: -.025em;
 }
 .value small {
   color: #d4ddf1;
   text-transform: none;
   letter-spacing: 0;
   font: 500 13px system-ui;
-}
-#metrics {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-}
-#metrics > div {
-  padding-left: 10%;
-}
-#metrics i {
-  margin-right: 8px;
-}
-#metrics .value {
-  font-size: 26px;
-  margin-top: 3px;
 }
 #layout {
   display: grid;
@@ -549,16 +501,6 @@ body:not(.activity) #filters,
   grid-row: 1/4;
 }
 @media (max-width: 940px) {
-  .balance {
-    gap: 16px;
-  }
-  .total {
-    width: 28%;
-    gap: 10px;
-  }
-  #metrics > div {
-    padding: 0;
-  }
   section {
     padding: 18px;
   }
@@ -582,26 +524,6 @@ body:not(.activity) #filters,
   .activity #right section {
     width: 100%;
   }
-  .balance {
-    display: block;
-    padding: 14px 18px;
-  }
-  .total {
-    width: auto;
-    padding-bottom: 10px;
-    border: 0;
-    border-bottom: 1px solid #435371;
-  }
-  .total > div:last-child {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex: 1;
-  }
-  .total .value { font-size: 23px; }
-  #metrics { margin-top: 10px; gap: 4px; }
-  #ring { width: 32px; height: 32px; }
-  #ring svg { width: 24px; height: 24px; padding: 4px; }
   .heading {
     margin: 22px 0 16px;
   }
@@ -655,12 +577,6 @@ body:not(.activity) #filters,
     font-size: 10px;
   }
   .ticket b {
-    font-size: 22px;
-  }
-  #metrics { font-size: 12px; }
-  #metrics i { width: 6px; height: 6px; margin-right: 4px; }
-  .balance { padding: 12px; }
-  #metrics .value {
     font-size: 22px;
   }
   .symbol {
@@ -800,10 +716,10 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
   .heading .buttons { width: 100%; }
   .heading button { flex: 1; }
   .heading h1 { margin-top: 4px; }
-  #metrics .value { margin: 0; }
+
 }
 @media (max-width: 360px) {
-  #metrics { grid-template-columns: repeat(2,1fr); }
+
 }
 #recovery:not(:empty) {
   border-top: 1px solid var(--line);
@@ -811,13 +727,11 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
 }
 
 #storage-mode {display:inline-block;text-transform:none;font:550 12px system-ui;letter-spacing:0;padding:3px 8px;background:#e1ebe8;border-radius:5px}
-.balance {background:radial-gradient(ellipse at 5% 140%,#175854,transparent 60%),#102f39;color:#dae8e9}
-#ring svg {background:#153d42}
 #steps li>span {display:flex;align-items:center;gap:8px;background:white;padding-right:10px;color:var(--muted)}
-#steps li>span:before {content:attr(data-number);width:25px;height:25px;display:grid;place-items:center;border-radius:50%;font-size:12px;background:#edf2f2}
+#steps .step-marker {width:25px;height:25px;display:grid;place-items:center;border-radius:50%;font-size:12px;background:#edf2f2}
 #steps li[aria-current]>span, #steps .done>span {color:var(--blue)}
-#steps li[aria-current]>span:before {background:var(--blue);color:white}
-#steps .done>span:before {background:#cdf3e6}
+#steps li[aria-current] .step-marker {background:var(--blue);color:white}
+#steps .done .step-marker {background:#cdf3e6}
 #steps li:not(:last-child):after {content:"";position:absolute;inset:20px 4px auto 0;border-top:1px solid var(--line);z-index:-1}
 #steps li {isolation:isolate}
 #steps button {margin-left:32px}
@@ -850,13 +764,13 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
   #steps li:not(:last-child):after {display:none}
   #steps button {margin:0}
   #steps li>span {padding:0;gap:5px}
-  #steps li>span:before {width:20px;height:20px}
+  #steps .step-marker {width:20px;height:20px}
   #steps {gap:6px}
   #steps li {font-size:12px}
 }
 
 #rehearsal,.showcase #reset,.showcase #wallet-panel,.showcase [data-op] {display:none}
-.showcase.overview #rehearsal {display:block;margin-bottom:16px}
+
 .replay {padding:14px;background:#f2f7f5;border-radius:9px;margin-bottom:14px}
 .replay p {margin:6px 0 10px}
 
@@ -880,47 +794,6 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
 }
 .block-impact span {display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:4px}
 
-#case-steps {
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  list-style:none;
-  margin:18px 0;
-  padding:0;
-  gap:12px;
-}
-#case-steps button {
-  display:block;
-  width:100%;
-  height:100%;
-  text-align:left;
-  padding:15px;
-  color:var(--muted);
-  font-weight:450;
-  background:#f5f8f8;
-  border:1px solid transparent;
-}
-#case-steps button:hover {background:#edf5f3;border-color:#9dbeb7}
-#case-steps span {color:var(--blue);font-weight:650}
-#case-steps .blocked span {color:#974620}
-#case-steps span::before {
-  content:"";
-  display:inline-block;
-  width:8px;
-  height:8px;
-  border-radius:50%;
-  background:currentColor;
-  margin-right:7px;
-}
-#case-steps strong {display:block;font-size:16px;color:var(--ink);margin:6px 0 4px}
-@media(max-width:920px){#case-steps {grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){
-  #case-steps {grid-template-columns:1fr;gap:6px;margin:12px 0}
-  #case-steps button {padding:12px}
-  #case-steps span {float:right;font-size:12px;margin-top:2px}
-  #case-steps strong {font-size:14px;margin-top:0}
-  #reverts {width:100%}
-}
-
 #wallet-check {
   border-left:3px solid currentColor;
   background:#f5f8f8;
@@ -929,3 +802,179 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
   overflow-wrap:anywhere;
 }
 #wallet-check.unmatched {background:#fff5f0}
+
+/* The balance strip uses the same segment order as its numeric legend. */
+.skip {position:fixed;top:8px;left:8px;padding:12px;background:white;z-index:5;transform:translateY(-160%)}
+.skip:focus {transform:none}
+#main-title:focus {outline:none}
+.balance {
+  display:grid;
+  grid-template-columns: minmax(170px, 24%) minmax(0,1fr);
+  align-items:center;
+  gap:clamp(18px,3vw,40px);
+  background:#102f39;
+  color:#d9eae9;
+  border:0;
+  padding:20px 26px;
+  margin-bottom:18px;
+}
+.total {gap:14px;border-right:1px solid #ffffff30}
+#ring {display:grid;place-items:center;background:#ffffff0f;border:1px solid #ffffff30;border-radius:50%;width:46px;height:46px;color:#9ce9cf}
+#ring svg {height:26px;width:26px}
+.fund-label {display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:4px;flex-wrap:wrap}
+#fund-help {padding:0 3px 0 0;min-height:30px;background:none;border:0;color:white;font-weight:600}
+#fund-help span {display:grid;place-items:center;width:16px;height:16px;border:1px solid #bcd5d6;border-radius:50%;font-size:11px}
+#fund-help:hover {text-decoration:underline}
+#fund-guide dt {font-weight:650}
+#fund-guide dd {margin:2px 0 12px;color:var(--muted)}
+#allocation-bar {display:flex;gap:3px;border-radius:4px;overflow:hidden;height:7px;margin:9px 0 12px;background:#ffffff20}
+#allocation-bar span {min-width:2px}
+#metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13px}
+#metrics>div {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#metrics .value {font-size:19px;margin-left:3px;line-height:1.1}
+#metrics i {width:7px;height:7px}
+@media(max-width:1000px) {
+  #metrics>div {display:block}
+  #metrics i {margin-right:5px}
+  #metrics .value {margin:5px 0 0;font-size:21px}
+}
+@media(max-width:760px) {
+  .balance {grid-template-columns:1fr;padding:16px 18px;gap:12px}
+  .total {border:0;gap:10px}
+  #ring {width:34px;height:34px}
+  #ring svg {width:20px;height:20px}
+  .total>div:last-child {display:flex;align-items:center;flex:1;justify-content:space-between}
+  .total .value {font-size:24px}
+  .fund-label {font-size:12px}
+}
+@media(max-width:460px) {
+  .balance {padding:14px;gap:9px}
+  #metrics {font-size:12px;gap:4px}
+  #metrics i {width:6px;height:6px;margin-right:4px}
+  #metrics .value {font-size:19px;margin-top:2px}
+  #allocation-bar {margin:7px 0}
+}
+
+/* A completed rehearsal prioritises the voucher and its four verifiable outcomes. */
+#summary-pair,#receipt-link {display:none}
+.overview.has-story #summary-pair {
+  display:grid;
+  grid-template-columns:minmax(0, .91fr) minmax(0,1.09fr);
+  margin-bottom:18px;
+  gap:18px;
+}
+.overview.has-story #rehearsal {display:flex;flex-direction:column}
+.overview.has-story #evidence-panel,
+.overview.has-story #settlement,
+.overview.has-story #left {display:none}
+.overview.has-story #layout {display:block}
+.overview.has-story #right {display:grid;grid-template-columns:minmax(0,1.09fr) minmax(0,.91fr);gap:18px;align-items:start}
+#summary-pair section {padding:20px 22px}
+#summary-pair #voucher {display:flex;flex-direction:column}
+#summary-pair .ticket {margin-top:14px}
+#summary-pair .ticketname {padding-block:16px}
+#summary-pair #desk {display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line);margin-bottom:12px}
+#summary-pair .partner {border:0;padding:12px 0}
+#summary-pair .partner .buttons {display:none}
+#summary-pair .partner .flex {flex-wrap:nowrap}
+#summary-pair #guide {margin:12px 0}
+#receipt-link {align-items:center;gap:9px;font-size:14px;min-height:42px;margin-top:auto}
+#summary-pair #receipt-link {display:flex}
+#receipt-link.mismatch {color:var(--red)}
+#receipt-link span:last-child {margin-left:auto}
+#case-steps {list-style:none;margin:10px 0 0;padding:0;flex:1;display:grid;grid-template-rows:repeat(4,1fr)}
+#case-steps li {position:relative;display:flex}
+#case-steps li:not(:last-child)::before {
+  content:"";position:absolute;top:26px;bottom:-18px;left:11px;border-left:1px solid #d5dfdd;pointer-events:none
+}
+#case-steps button {
+  width:100%;display:grid;align-content:center;grid-template-columns:24px 1fr auto;
+  gap:2px 10px;text-align:left;font-size:14px;
+  background:transparent;border:0;padding:9px 0;
+}
+#case-steps button:hover {background:#f4f8f7}
+#case-steps .outcome-icon {
+  display:grid;place-items:center;align-self:center;
+  width:24px;height:24px;color:#076656;background:#daf4e9;
+  font-weight:700;border-radius:50%;z-index:1
+}
+#case-steps .blocked .outcome-icon {background:#fff0e2;color:#9b460f;font-size:17px}
+#case-steps strong {font-weight:640;font-size:15px}
+#case-steps .block-link {color:var(--blue);font-size:13px;font-weight:600}
+#case-steps span:last-child {grid-column:2/-1;color:var(--muted);font-size:13px;font-weight:430}
+#reverts {justify-self:start;align-self:flex-start;padding:10px 0 0;color:var(--blue);border:0;background:none}
+#reverts:hover {text-decoration:underline}
+#rehearsal>.flex:last-child {border-top:1px solid var(--line);margin-top:8px}
+#summary-pair a:hover {text-decoration:underline}
+#report-tools details {margin-top:8px}
+#report-tools summary {color:var(--blue);font-weight:560}
+#report-tools p {margin:0 0 8px}
+@media(max-width:960px) {
+  #summary-pair section {padding:16px}
+  #summary-pair .avatar {display:none}
+  #summary-pair .ticketname {font-size:12px}
+}
+@media(max-width:840px) {
+  .overview.has-story #summary-pair,.overview.has-story #right {grid-template-columns:minmax(0,1fr);gap:14px}
+  #summary-pair .avatar {display:grid}
+  #summary-pair #guide {display:none}
+  #summary-pair #desk {margin:14px 0 5px}
+  #summary-pair .ticketname {padding-block:12px}
+  #summary-pair .ticket b {font-size:22px}
+  #summary-pair .ticket {margin-top:10px}
+  #summary-pair .partner {padding:9px 0}
+  #case-steps {grid-template-rows:auto}
+}
+@media(max-width:460px) {
+  #summary-pair .avatar {display:none}
+  #summary-pair section {padding:14px}
+  #summary-pair .ticketname {padding-left:12px}
+  #summary-pair .art {width:32%}
+  #case-steps button {column-gap:7px}
+  #case-steps strong {font-size:14px}
+  #receipt-link {font-size:13px}
+  #summary-pair .flex>a {font-size:13px}
+}
+@media(max-width:365px){
+  #metrics {grid-template-columns:1fr 1fr}
+  #metrics>div {display:flex;gap:3px;padding-right:8px}
+  #metrics .value {margin-left:auto}
+}
+
+.sr-only {position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+#steps button {min-height:34px}
+@media(pointer:coarse) {
+  #steps button, .buttons button, .buttons .file, #reverts, #receipt-link {min-height:44px}
+}
+/* Keep tools near the top of their own views. */
+.evidence #balance,.evidence #journey,.activity #journey,
+.activity.showcase #balance,.activity #wallet-panel,
+body:not(.activity) #filter-status {display:none}
+#filter-status {margin-top:8px;min-height:36px}
+#clear-filters {padding:6px 10px;min-height:36px;color:var(--blue)}
+#search {min-width:0}
+#filter {max-width:100%}
+.offline #ring {visibility:hidden}
+.offline #metrics i {background:var(--c)}
+.file:focus-within {outline-offset:2px}
+@media(max-width:520px) {
+  .showcase .heading {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .showcase .heading .buttons {width:auto}
+  .showcase #export {padding:10px;min-width:42px}
+  .showcase #export span {display:none}
+  .heading h1 {font-size:clamp(22px,5.8vw,28px)}
+  .eyebrow {letter-spacing:.7px}
+  .eyebrow span {margin:0 2px}
+  #storage-mode {font-size:11px}
+  #filter,#search {font-size:16px;flex:1 1 100%;width:100%}
+  #summary-pair .ticket .art {display:block;right:22%;width:30%}
+  #summary-pair .stub {width:22%}
+  #summary-pair .ticketname {font-size:11px}
+  #summary-pair .ticket small {letter-spacing:.6px}
+  #fund-help {min-height:32px}
+  #fund-help span {width:17px;height:17px}
+}
+@media(max-width:345px){
+  #summary-pair .ticket .art {display:none}
+  .showcase .heading .eyebrow {display:flex;flex-wrap:wrap;gap:4px}
+}

@@ -9,7 +9,7 @@ const btn = (op, label = op, highlight = false) =>
   label +
   "</button>";
 const sample = "AidLock | Flood relief | V07 | kits=1";
-const colors = ["#67dbc3", "#ffbc66", "#95baff", "#cdbcf4"];
+const colors = ["#85d7f4", "#ffd17a", "#66e0b4", "#c6b6fa"];
 let state,
   digest = "",
   fileName = "",
@@ -33,16 +33,12 @@ function activity() {
     filter = el("filter").value;
   const list =
     view === "activity"
-      ? state.log.filter(
-          (x) =>
-            (filter === "All outcomes" ||
-              filter === (x.ok ? "Confirmed" : "Reverted")) &&
-            [x.action, x.block, x.hash, x.sender, x.reviewer]
-              .join(" ")
-              .toLowerCase()
-              .includes(q),
-        )
+      ? filterTransactions(state.log, q, filter)
       : state.log.slice(0, 5);
+  el("result-count").textContent =
+    list.length + " of " + state.log.length +
+    (state.log.length === 1 ? " transaction" : " transactions");
+  el("clear-filters").hidden = !q && filter === "All outcomes";
   const open = new Set(
     [...el("log").querySelectorAll("details[open]")].map((d) => d.dataset.hash),
   );
@@ -173,8 +169,14 @@ function showProgress(s) {
     ...rows.map(({ label, hashes, done }, i) => {
       const item = document.createElement("li");
       const title = document.createElement("span");
-      title.dataset.number = done ? "✓" : String(i + 1);
-      title.textContent = label;
+      const marker = document.createElement("span");
+      marker.className = "step-marker";
+      marker.setAttribute("aria-hidden", "true");
+      marker.textContent = done ? "✓" : String(i + 1);
+      const description = document.createElement("span");
+      description.className = "sr-only";
+      description.textContent = "Step " + (i + 1) + (done ? ", complete. " : ". ");
+      title.append(marker, description, label);
       item.append(title);
       if (done) item.className = "done";
       if (i === current && !s.audit.warnings.length)
@@ -206,16 +208,28 @@ function showProgress(s) {
 function renderRehearsal(s) {
   const steps = rehearsalSteps(s);
   el("rehearsal").hidden = !steps.length;
+  const pair = el("summary-pair");
+  const voucher = el("voucher");
+  const parent = steps.length ? pair : el("left");
+  if (voucher.parentElement !== parent) parent.prepend(voucher);
+  document.body.classList.toggle("has-story", !!steps.length);
   el("case-steps").replaceChildren(...steps.map((step) => {
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.dataset.rebuild = String(step.block);
     button.className = step.ok ? "released" : "blocked";
     const label = document.createElement("span");
-    label.textContent = "Block " + step.block + " ↗";
+    label.textContent = "Block " + step.block + " ›";
     const title = document.createElement("strong");
     title.textContent = step.title;
-    button.append(label, title, step.description);
+    const description = document.createElement("span");
+    description.textContent = step.description;
+    const icon = document.createElement("span");
+    icon.className = "outcome-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = step.ok ? "✓" : "×";
+    label.className = "block-link";
+    button.append(icon, title, label, description);
     item.append(button);
     return item;
   }));
@@ -242,16 +256,15 @@ function render(s) {
       : "Temporary session";
   el("network").textContent = "Local EVM · Block " + a.block;
   el("held").textContent = a.held;
-  let sum = 0;
-  el("ring").style.background =
-    "conic-gradient(" +
-    s.balances
-      .map(
-        (x, i) =>
-          colors[i] + " " + sum + "% " + (sum += (100 * x) / a.deposit) + "%",
-      )
-      .join(",") +
-    ")";
+  el("deposit").textContent = a.deposit + " test wei deposited";
+  el("allocation-bar").replaceChildren(...s.balances.flatMap((amount, i) => {
+    if (!amount) return [];
+    const segment = document.createElement("span");
+    segment.style.flexGrow = String(amount);
+    segment.style.backgroundColor = colors[i];
+    return [segment];
+  }));
+  el("ring").hidden = !!a.warnings.length;
   el("metrics").innerHTML = ["Available", "Reserved", "Paid", "Refunded"]
     .map(
       (k, i) =>
@@ -347,6 +360,10 @@ function render(s) {
     .join("");
   const matches = w?.sealed && digest === w.receipt;
   const mismatch = w?.sealed && !matches;
+  el("receipt-label").textContent = mismatch
+    ? "Receipt mismatch · Review evidence"
+    : matches ? "Receipt matched · View evidence" : "Check receipt";
+  el("receipt-link").classList.toggle("mismatch", !!mismatch);
   el("match").className = mismatch ? "bad" : matches ? "good" : "muted";
   el("match").textContent = !w
     ? "Waiting for a claim."
@@ -692,6 +709,11 @@ el("file").onchange = (e) =>
     await select(await f.arrayBuffer(), f.name);
   });
 document.onclick = (e) => {
+  if (e.target.closest("#skip")) {
+    e.preventDefault();
+    el("main-title").focus();
+    return;
+  }
   const link = e.target.closest("a");
   if (link && link.hash === location.hash) {
     e.preventDefault();
@@ -717,6 +739,17 @@ document.onclick = (e) => {
       );
     if (b.id === "verify-live" || b.id === "verify-altered")
       return verifyInBrowser(b.id === "verify-altered" ? "altered" : "live");
+    if (b.id === "fund-help") {
+      el("fund-guide").showModal();
+      return;
+    }
+    if (b.id === "clear-filters") {
+      el("filter").value = "All outcomes";
+      el("search").value = "";
+      activity();
+      el("search").focus();
+      return;
+    }
     if (b.id === "reverts") {
       el("filter").value = "Reverted";
       el("search").value = "";

@@ -183,3 +183,18 @@ test("A slow refresh never locks controls or replaces a newer action", async () 
     assert.deepEqual(locks, [true, false]);
   }
 });
+
+test("Activity finds exact blocks and combines status, action and reason", () => {
+  const filter = new Function(
+    readFileSync("ui/progress.js", "utf8") + ";return filterTransactions",
+  )();
+  const paid = { block: 16, action: "Pay A", ok: true, hash: "0x914" };
+  const failed = { block: 14, action: "Pay A", ok: false, replay: {reason: "holder confirmation pending"} };
+  const rows = [paid, failed];
+  for (const query of ["14", "Block 14", "#14", "blocked pay", "holder pending"])
+    assert.deepEqual(filter(rows, query, "All outcomes"), [failed]);
+  assert.deepEqual(filter(rows, "14", "Confirmed"), []);
+  assert.deepEqual(filter(rows, "0x914", "All outcomes"), [paid]);
+  assert.deepEqual(filter(rows, "", "Reverted"), [failed]);
+  assert.deepEqual(filter(rows, "", "All outcomes"), rows);
+});

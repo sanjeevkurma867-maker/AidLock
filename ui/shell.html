@@ -21,6 +21,7 @@
         <path d="M12 17V4M6 10l6-6 6 6M3 16v5h18v-5" />
       </symbol>
     </svg>
+    <a class="skip" href="#overview" id="skip">Skip to campaign</a>
     <header>
       <div class="wrap flex">
         <a class="brand" href="#overview"
@@ -50,12 +51,12 @@
       <div class="flex heading">
         <div>
           <div class="eyebrow">Flood relief <span>/</span> V07 <span id="storage-mode"></span></div>
-          <h1>Food kit distribution</h1>
+          <h1 id="main-title" tabindex="-1">Food kit distribution</h1>
         </div>
         <div class="buttons">
           <button id="reset">New round</button
-          ><button id="export" class="dark">
-            <svg class="ico"><use href="#download" /></svg>Export audit
+          ><button id="export" class="dark" aria-label="Export audit" title="Export audit">
+            <svg class="ico" aria-hidden="true"><use href="#download" /></svg><span>Export audit</span>
           </button>
         </div>
       </div>
@@ -98,7 +99,7 @@
       </div>
       <section class="balance" id="balance" aria-label="Campaign balances">
         <div class="total">
-          <div id="ring">
+          <div id="ring" aria-hidden="true">
             <svg class="ico"><use href="#check" /></svg>
           </div>
           <div>
@@ -108,8 +109,13 @@
             </div>
           </div>
         </div>
-        <div id="metrics"></div>
+        <div class="allocation">
+          <div class="fund-label"><button id="fund-help" aria-haspopup="dialog">Fund allocation <span aria-hidden="true">?</span></button><span id="deposit"></span></div>
+          <div id="allocation-bar" aria-hidden="true"></div>
+          <div id="metrics"></div>
+        </div>
       </section>
+      <div id="summary-pair">
       <section id="rehearsal" hidden aria-labelledby="case-heading">
         <div class="flex">
           <h2 id="case-heading">One kit, one payout</h2>
@@ -117,10 +123,10 @@
         </div>
         <ol id="case-steps"></ol>
         <div class="flex">
-          <span class="muted">Select a block to compare balances before and after.</span>
-          <button id="reverts">Inspect both blocked transactions</button>
+          <button id="reverts">Inspect both blocked transactions →</button>
         </div>
       </section>
+      </div>
       <section id="journey" aria-label="Voucher progress" hidden>
         <ol id="steps"></ol>
         <div class="flex"><strong id="guidance" aria-live="polite"></strong>
@@ -180,6 +186,10 @@
             </div>
             <p id="guide">Reading the campaign…</p>
             <div id="desk"></div>
+            <a id="receipt-link" href="#evidence">
+              <svg class="ico" aria-hidden="true"><use href="#check" /></svg>
+              <span id="receipt-label">Check receipt</span><span aria-hidden="true">→</span>
+            </a>
           </section>
           <section id="evidence-panel">
             <div class="flex">
@@ -227,13 +237,17 @@
               <input
                 id="search"
                 type="search"
-                placeholder="Search history"
+                placeholder="Search action, block or address"
                 aria-label="Search transactions"
               /><select id="filter" aria-label="Transaction outcome">
                 <option>All outcomes</option>
                 <option>Confirmed</option>
                 <option>Reverted</option>
               </select>
+            </div>
+            <div id="filter-status" class="flex">
+              <span id="result-count" class="muted" role="status"></span>
+              <button id="clear-filters" hidden>Clear filters</button>
             </div>
             <div id="log"></div>
           </section>
@@ -254,8 +268,10 @@
             <p id="proof"></p>
             <div id="report-tools" hidden>
               <div class="buttons"><button id="download-report">Save settlement report</button><button id="download-anchor">Save block reference</button></div>
-              <p class="muted">The block reference lets an auditor rebuild the totals directly from a node. It contains no reported amounts.</p>
-              <p class="muted">Omits personal wallet addresses and receipt digests. Public transaction references can still identify accounts.</p>
+              <details><summary>What do these files include?</summary>
+                <p class="muted">The report includes totals and transfers. The block reference lets an auditor rebuild the totals from a node.</p>
+                <p class="muted">Both omit personal wallet addresses and receipt digests. Public transaction references can still identify accounts.</p>
+              </details>
             </div>
             <small>Local contract</small><code id="address"></code>
           </section>
@@ -266,6 +282,18 @@
         ><span id="sync"></span>
       </footer>
     </main>
+    <dialog id="fund-guide" aria-labelledby="fund-title">
+      <h2 id="fund-title">Where the funds are</h2>
+      <p>Test wei are practice units on this local blockchain. They have no cash value.</p>
+      <dl>
+        <dt>Available</dt><dd>Funds that have not been assigned to a claim.</dd>
+        <dt>Reserved</dt><dd>Funds set aside for a claim and still held in the contract.</dd>
+        <dt>In escrow</dt><dd>Available plus reserved. This is what the contract still holds.</dd>
+        <dt>Paid</dt><dd>Funds withdrawn by a relief centre.</dd>
+        <dt>Refunded</dt><dd>Unused funds returned to the sponsor.</dd>
+      </dl>
+      <form method="dialog"><button class="primary">Close</button></form>
+    </dialog>
     <dialog id="help">
       <h2>Local test network</h2>
       <p>In a browser with MetaMask, use a dedicated test account. Add a custom network named AidLock Local with chain ID 1337 and symbol ETH.</p>

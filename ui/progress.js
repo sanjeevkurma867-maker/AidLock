@@ -125,10 +125,10 @@ function milestones(s, selected) {
 function rehearsalSteps(s) {
   if (!s?.showcase || !s.report || s.audit.warnings.length) return [];
   const cases = [
-    ["Claim at B", false, "Duplicate blocked", "NGO A claimed first. The same voucher could not fund a second kit."],
-    ["Pay A", false, "Payment frozen", "Two reviewers approved, but the beneficiary disputed delivery."],
-    ["Pay A", true, "Payment released", "The beneficiary confirmed receipt. NGO A withdrew its payment."],
-    ["Refund", true, "Balance returned", "After expiry, the sponsor recovered the unused funds."],
+    ["Claim at B", false, "Duplicate blocked", "NGO B tried to reuse the claimed voucher."],
+    ["Pay A", false, "Payment frozen", "The recipient disputed delivery after two approvals."],
+    ["Pay A", true, "Payment released", "The recipient confirmed delivery. NGO A was paid."],
+    ["Refund", true, "Balance returned", "Unused funds went back to the sponsor."],
   ];
   let previous = 0;
   const steps = [];
@@ -142,4 +142,20 @@ function rehearsalSteps(s) {
     previous = block;
   }
   return steps;
+}
+
+// A block number should never accidentally match digits inside an address.
+function filterTransactions(log, query, outcome) {
+  const q = query.trim().toLowerCase();
+  const block = /^(?:block\s*|#)?(\d+)$/.exec(q);
+  return log.filter((row) => {
+    if (outcome !== "All outcomes" && outcome !== (row.ok ? "Confirmed" : "Reverted"))
+      return false;
+    if (block) return String(row.block) === block[1];
+    const terms = [
+      row.action, row.hash, row.sender, row.reviewer, row.replay?.reason,
+      row.ok ? "confirmed" : "reverted blocked",
+    ].join(" ").toLowerCase();
+    return q.split(/\s+/).every((word) => terms.includes(word));
+  });
 }
