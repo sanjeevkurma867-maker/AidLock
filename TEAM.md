@@ -1,11 +1,11 @@
 # AidLock recording guide
 
-Aim for 4 minutes 30 seconds, including pauses for the audience to read the evidence. Use the same fictional campaign throughout. The words in italics are screen directions.
+Aim for 4 minutes 30 seconds, including pauses for the audience to read the evidence. Use the two recorded runs of the same fictional scenario. Each run has its own contract. The words in italics are screen directions.
 
 ## Before recording
 
 1. Install Node 24. In a clean checkout, run `npm ci --ignore-scripts` and `npm run verify`. Look for the final recovery pass. The damaged-checkpoint message in that test is intentional.
-2. Run `npm run demo:showcase`. Wait for the settlement check to pass. Keep the terminal open and load the URL it prints, normally [the rehearsal](http://127.0.0.1:4400/). If another rehearsal is running, use the new port shown in this terminal. The local server has run the transactions with generated test wallets. Describe this as a replay. Restarting creates a new deployment with different transaction hashes.
+2. Run `npm run build:demo`, then `python3 -m http.server 4412 --bind 127.0.0.1 --directory web-demo`. Open the [confirmed dashboard](http://127.0.0.1:4412/index.html) and the [comparison at Dispute](http://127.0.0.1:4412/compare.html#step-4) in separate tabs. Keep the server open. These pages replay local blockchain data. The second tab checks both recordings before it shows any balances.
 3. Set the browser zoom so that the dashboard text is readable in the recording. Close unrelated tabs and notifications. Record only the application and the contract source. Keep personal account details and secrets off screen.
 4. Rehearse the two blocked transactions and the history selector once. Set Activity back to **All outcomes**, restore **Sample receipt**, then reload **Overview**.
 
@@ -21,7 +21,7 @@ AidLock gives both centres one shared record and gives the beneficiary a say in 
 
 *Choose Inspect both blocked transactions. Start with Claim at B. Point to the transaction hash and the unchanged reserve.*
 
-This is a local Ethereum test chain running our Solidity contract. The sponsor deposited 100 test wei. One kit costs 10. The beneficiary signed permission for both centres, so either could take the voucher.
+These are recorded transactions from a local Ethereum test chain running our Solidity contract. The sponsor deposited 100 test wei. One kit costs 10. The beneficiary signed permission for both centres, so either could take the voucher.
 
 NGO A claimed first. That reserved 10. NGO B then tried the same voucher. The transaction failed. We checked its receipt and replayed the call against the previous block. The contract returned “already used.” The reserve stayed at 10. Neither centre had to trust the other centre’s spreadsheet.
 
@@ -43,23 +43,21 @@ The browser hashes the file locally. Watch what happens when I change the sample
 
 Matching bytes alone cannot prove a delivery. That is why this protected voucher also required a signature from the beneficiary confirming the sealed receipt. In this example the kit arrived, the beneficiary confirmed it, and the centre could finally withdraw.
 
-## 2:35–3:35 · Rebuild the balances
+## 2:35–3:35 · Follow the disputed 10
 
-*Open Verify. Under Balances after an action, select each row below and click Rebuild from block. Read out the changes slowly.*
+*Switch to the comparison at Dispute. Pause for the audience to see both 100-unit balances. Press the right arrow once per stage.*
 
-| Action | What to point out |
-| --- | --- |
-| Pay A (blocked) | 90 available, 10 reserved, zero paid, 100 held |
-| Pay A | 90 available, zero reserved, 10 paid, 90 held |
-| Refund | 10 paid, 90 refunded, zero held |
+These are two separate runs of the same contract rules. At this point, NGO A has two approvals in each run. Both withdrawal attempts failed. Watch the ten reserved units.
 
-We can check what happened at each point. The browser reads that block, checks the contract deployment, replays events and compares the calculated totals with contract storage and the escrow balance.
+*Decision.* On the left, the family confirms delivery and the centre gets ten. On the right, the sponsor can recover only the unused ninety. The disputed ten stays locked.
 
-At the failed withdrawal, the entire deposit is still there. At the successful withdrawal, 10 has gone to the centre. When claims close, the sponsor takes back the remaining 90. Every unit of the original 100 is accounted for.
+*Expiry.* The review deadline passes. Look at the available balance on the right. Ten is now refundable. It is still in escrow.
+
+*Settlement.* The sponsor withdraws those last ten. Both escrows are empty. The same centre received ten in the first run and zero in the second. Select any receipt to check what changed at that block.
 
 ## 3:35–4:05 · Catch a false report
 
-*Click Verify current report. Expand Test an altered payout and click Check altered copy. Point to the failed final check.*
+*Return to the confirmed dashboard, open Verify and click Verify current report. Expand Test an altered payout and click Check altered copy. Point to the failed final check.*
 
 Now I will change one number in a temporary copy of the report. The copy claims one extra test wei was paid. The underlying blockchain checks still pass. The final comparison fails because the claimed payout disagrees with the chain.
 
@@ -71,13 +69,11 @@ Now I will change one number in a temporary copy of the report. The copy claims 
 
 An auditor can take a small block reference and rebuild those totals without taking our dashboard’s word for them. The auditor still needs a trustworthy node. This prototype uses a local one. It also relies on the issuer to check eligibility and on the beneficiary to report delivery honestly.
 
-The result is one voucher, one payout, and a record of exactly when the money moved.
+One voucher can fund at most one payout. Anyone with the records can check when the money moved.
 
-## Optional 20-second comparison
+## Backup if a judge asks about the reserve
 
-*For the recorded comparison only, open the two-outcome demo from the README. Replace the last part of the balance walkthrough with this comparison to stay under five minutes.*
-
-These are two recorded local runs. Both centres faced the same rules. In the first run the beneficiary confirmed delivery. In the second, the dispute stayed open. Watch the last 10 units move from reserved to available. The sponsor still has to withdraw them. Now the two refunds add up to 100.
+Open [Expiry](http://127.0.0.1:4412/compare.html#step-6). Select **Check receipt** in the unresolved column. Point out that the reserve fell by 10 and available rose by 10. Choose **Next** to show the final refund. These are different transactions.
 
 ## If judges ask for a live action
 

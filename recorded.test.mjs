@@ -45,3 +45,42 @@ test("dashboard template supplies all static controls used by the browser", () =
       assert.equal(ids.filter(key => key === id).length, 1, file + " expects #" + id);
   }
 });
+
+const { compareCampaigns, rowsAt } = new Function(readFileSync("ui/comparison.js", "utf8") +
+  ";return {compareCampaigns, rowsAt}")();
+function comparisonFixture() {
+  const pairs = ["confirmed", "unresolved"].map((outcome, i) => [{
+    outcome, report: { deployment: "tx" + i, depositWei: "100", counts: {
+      Approved: 2, DeliveryDisputed: 1, DeliveryConfirmed: 1 - i, ReserveReleased: i,
+    } },
+  }, {}]);
+  const start = [[100,0,0,0],[90,10,0,0],[90,10,0,0],[90,10,0,0]];
+  const traces = [
+    [...start,[90,0,10,0],[0,0,10,90]],
+    [...start,[0,10,0,90],[10,0,0,90],[0,0,0,100]],
+  ].map(rows => rows.map(values => ({ values: values.map(String) })));
+  return { pairs, traces, read: async state => traces[state.outcome === "confirmed" ? 0 : 1] };
+}
+test("comparison keeps confirmed settlement visible during the second refund", async () => {
+  const { pairs, read } = comparisonFixture();
+  const result = await compareCampaigns(pairs, read);
+  assert.deepEqual(rowsAt(result, 3).map(row => row.values[1]), ["10", "10"]);
+  assert.deepEqual(rowsAt(result, 5).map(row => row.values[0]), ["0", "10"]);
+  assert.deepEqual(rowsAt(result, 6).map(row => row.values[3]), ["90", "100"]);
+});
+test("comparison refuses reused deployments and a changed intermediate split", async () => {
+  const { pairs, traces, read } = comparisonFixture();
+  pairs[1][0].report.deployment = "tx0";
+  await assert.rejects(compareCampaigns(pairs, read), /separate/);
+  pairs[1][0].report.deployment = "tx1";
+  traces[1][4].values = ["10","0","0","90"];
+  await assert.rejects(compareCampaigns(pairs, read), /Balances/);
+});
+test("comparison never substitutes a successful run for missing evidence", async () => {
+  const { pairs, read } = comparisonFixture();
+  await assert.rejects(compareCampaigns([pairs[0]], read), /Two recordings/);
+  await assert.rejects(compareCampaigns(pairs, async s => {
+    if (s.outcome === "unresolved") throw Error("Missing receipt");
+    return read(s);
+  }), /Missing receipt/);
+});

@@ -1016,6 +1016,13 @@ route();
 run(async () => {
   await original();
   await request();
+  if (isReplay && view === "verify") {
+    const block = new URLSearchParams(location.search).get("block");
+    if (block && state?.log.some(row => String(row.block) === block)) {
+      el("history-block").value = block;
+      await verifyInBrowser("history");
+    } else if (block !== null) notify("That recorded action is unavailable.", true);
+  }
 });
 
 function saveJson(payload, filename) {

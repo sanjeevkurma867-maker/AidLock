@@ -40,7 +40,9 @@ After installing dependencies, run the following commands. Python 3 is only used
     npm run build:demo
     python3 -m http.server 4412 --bind 127.0.0.1 --directory web-demo
 
-Open [the comparison](http://127.0.0.1:4412/). Switch between **Confirmed** and **Unresolved**. Both independent test campaigns start with 100 test wei, two reviewer approvals and a delivery dispute.
+Open [the side-by-side comparison](http://127.0.0.1:4412/compare.html). Use the arrow keys or select a stage. Start at **Dispute**, advance through **Decision** and **Expiry**, then select **Settlement**. Each column links to the corresponding receipt. Use browser Back to return to the selected stage. The stages align by business event, so the two block numbers can differ. The confirmed column keeps its closing balance while the unresolved campaign completes its second refund.
+
+For the individual [campaign dashboards](http://127.0.0.1:4412/), switch between **Confirmed** and **Unresolved**. Both independent test campaigns start with 100 test wei, two reviewer approvals and a delivery dispute.
 
 | Outcome | NGO payout | Sponsor refund | Final escrow |
 | --- | ---: | ---: | ---: |
@@ -51,7 +53,7 @@ In **Unresolved**, select **Review expired**. The 10 reserved units become avail
 
 The build deploys two disposable local contracts, records the reads needed for each action and its parent block, then checks the saved responses using the settlement verifier. Run `npm run check:demo` to recheck the existing export without starting a chain. It reads both HTML files, checks the page template and bundled ethers files, replays the recorded blocks and compares each outcome with its expected balances. It cannot establish the authenticity of the recording or prove physical delivery.
 
-Only the generated `web-demo/` directory is intended for static hosting. It contains two HTML pages, the ethers browser module and its license. No server, account, signing key or RPC service is required to view it. Serve the files over HTTP or HTTPS.
+Only the generated `web-demo/` directory is intended for static hosting. It contains three HTML pages, the ethers browser module and its license. No server, account, signing key or RPC service is required to view it. Serve the files over HTTP or HTTPS.
 
 The recording lets viewers check internal consistency against the captured data. It cannot independently authenticate the recording or prove a live public deployment. Use the live local commands above to generate new transactions. Block references and reports are specific to one run. Do not mix files across outcomes or rebuilds.
 

@@ -66,6 +66,7 @@ export function renderReplay(state, records) {
       () => "(" + recordedReader.toString() + ')(...JSON.parse(document.getElementById("aidlock-recording").textContent)), true')
     .replace("<!--OUTCOMES-->", `<aside class="outcomes">
       <div><strong>Recorded local runs</strong> · No live network</div>
+      <a href="./compare.html">Compare outcomes →</a>
       <div class="outcome-links" role="group" aria-label="Delivery outcome">
         <a href="./index.html" ${expired ? "" : 'aria-current="page"'}>Confirmed</a>
         <a href="./unresolved.html" ${expired ? 'aria-current="page"' : ""}>Unresolved</a>

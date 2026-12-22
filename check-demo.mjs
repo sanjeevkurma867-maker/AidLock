@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import * as ethers from "ethers";
 import { artifact } from "./compile.mjs";
 import { makeReport } from "./report.mjs";
 import { createVerifier } from "./verification.mjs";
 import { recordedReader } from "./recorded.mjs";
+import { renderComparison } from "./comparison-build.mjs";
 import { marker, renderReplay } from "./export-replay.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -16,6 +17,7 @@ for (const [file, source] of [
     "Unexpected demo dependency: " + file);
 }
 
+const pairs = [], timelines = [];
 for (const [file, outcome] of [
   ["index.html", "confirmed"],
   ["unresolved.html", "unresolved"],
@@ -50,6 +52,8 @@ for (const [file, outcome] of [
       "\nreturn traceFunds",
   )(reader);
   const trace = await traceFunds(state, verify, url);
+  pairs.push([state, records]);
+  timelines.push(trace);
   const reserved = ["90", "10", "0", "0"];
   assert.deepEqual(trace.map(p => p.values), [
     ["100", "0", "0", "0"], reserved, reserved, reserved,
@@ -71,3 +75,14 @@ for (const [file, outcome] of [
   assert.ok(heights.has(report.block) && heights.size > 1, "Missing action history");
   console.log("PASS: " + file + " · " + heights.size + " recorded blocks · " + outcome);
 }
+
+const { compareCampaigns, rowsAt } = new Function(read("./ui/comparison.js") +
+  "\nreturn {compareCampaigns, rowsAt}")();
+const verified = await compareCampaigns(pairs, async state =>
+  timelines[pairs.findIndex(([candidate]) => candidate === state)]);
+assert.deepEqual(rowsAt(verified, 6).map(row => row.values[3]), ["90", "100"]);
+const comparison = renderComparison(pairs);
+if (process.argv.includes("--write-comparison"))
+  writeFileSync(new URL("./web-demo/compare.html", import.meta.url), comparison);
+assert.ok(read("./web-demo/compare.html") === comparison, "Stale comparison page");
+console.log("PASS: both recorded outcomes aligned across seven stages");
