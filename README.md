@@ -15,11 +15,24 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 
 The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
 
-[Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
+[Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/sanju/metamask-review/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
-## Run with Node 24 and npm
+## Quick start for judges
 
-From the directory containing package.json run:
+Use Node 24 and npm. The current implementation is on the [review branch](https://github.com/sanjeevkurma867-maker/AidLock/tree/sanju/metamask-review). To start from a fresh checkout, run these commands in a terminal.
+
+    git clone --single-branch --branch sanju/metamask-review https://github.com/sanjeevkurma867-maker/AidLock.git
+    cd AidLock
+    npm ci --ignore-scripts --no-audit --no-fund
+    npm run demo:showcase
+
+Open the local URL printed after the settlement check passes. The rehearsal runs with generated wallets and test funds. It displays a completed campaign and accepts no new transactions. If port 4400 is busy, the server picks another free local port. Each server has its own campaign.
+
+For a terminal-only check, use `npm run judge:check` after installation. It starts an isolated campaign, checks its settlement against the local node and exits. The two rejected actions must leave 100 test wei held. The payment leaves 90 held and the refund leaves zero. An altered report must fail verification. A failing check exits with a nonzero status.
+
+## Interactive campaign and full tests
+
+From the directory containing package.json, run the following commands. Skip the install if dependencies are already present.
 
     npm ci --ignore-scripts
     npm run verify
@@ -29,7 +42,7 @@ Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If
 
 ## Judge walkthrough
 
-Run `npm run demo:showcase` and open [the read-only rehearsal](http://127.0.0.1:4400/). No extension or account setup is required. Startup deploys a fresh local contract and runs the transactions with generated test wallets. Each restart creates a different history. Keep the process running while verifying exports.
+Run `npm run demo:showcase` and open the printed URL (normally [the read-only rehearsal](http://127.0.0.1:4400/)). No extension or account setup is required. Startup deploys a fresh local contract and runs the transactions with generated test wallets. Each restart creates a different history. Keep the process running while verifying exports.
 
 On **Overview**, choose **Duplicate blocked** under **One kit, one payout**. Follow **Next** through the disputed withdrawal, the successful payment and the refund. Each checkpoint reads the block and its parent from the local node. Compare the balance changes with the final totals, then use **Verify current report** to check the full settlement.
 

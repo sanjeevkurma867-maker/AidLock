@@ -10,9 +10,11 @@ import { randomBytes } from "node:crypto";
 import { setup, mine } from "./chain.mjs";
 const persistent = process.argv.includes("--resume");
 const showcase = process.argv.includes("--showcase");
+const checkOnly = showcase && process.argv.includes("--check");
+let checking = false;
 if (showcase && persistent)
   throw Error("Showcase requires a disposable chain.");
-let port = Number(
+let port = checkOnly ? 0 : Number(
   process.env.PORT || (showcase ? 4400 : persistent ? 4399 : 4398),
 );
 let host;
@@ -189,6 +191,21 @@ async function start() {
     const { explainRevert } = await import("./replay.mjs");
     for (const entry of log.filter((row) => !row.ok))
       entry.replay = await explainRevert(s, entry);
+    const { checkRehearsal } = await import("./rehearsal-check.mjs");
+    checking = true;
+    try {
+      const results = await checkRehearsal(await snapshot(), "http://" + host);
+      console.log("AidLock · local rehearsal · test wei");
+      for (const line of results) console.log(line);
+      console.log("PASS: settlement verified and altered payout rejected");
+    } finally {
+      checking = false;
+    }
+    if (checkOnly) {
+      server.close();
+      await s.close();
+      return;
+    }
   }
   ready = true;
   console.log("http://" + host);
@@ -361,6 +378,9 @@ async function handleAction(req) {
 }
 let startup;
 const server = createServer(async (req, res) => {
+  // The verification pass must read the node while the dashboard is still gated.
+  if (checking && req.url === "/rpc" && req.headers.host === host)
+    return reviewRpc(req, res, s.provider, s.contract.target, s.deployment);
   if (!ready) await startup;
   if (!ready) {
     res.writeHead(503, { "Content-Type": "application/json" });
@@ -432,7 +452,17 @@ const server = createServer(async (req, res) => {
     busy = false;
   }
 });
-server.listen(port, "127.0.0.1", () => {
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE" && showcase && !process.env.PORT && port === 4400) {
+    console.log("Port 4400 is busy. Using another local port for this rehearsal.");
+    port = 0;
+    server.listen(port, "127.0.0.1");
+    return;
+  }
+  console.error("Cannot start local server on port " + port + " (" + error.code + ")");
+  process.exit(1);
+});
+server.once("listening", () => {
   port = server.address().port;
   host = "127.0.0.1:" + port;
   startup = start().catch((err) => {
@@ -444,3 +474,4 @@ server.listen(port, "127.0.0.1", () => {
     else process.exit(1);
   });
 });
+server.listen(port, "127.0.0.1");

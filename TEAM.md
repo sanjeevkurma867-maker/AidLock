@@ -5,7 +5,7 @@ Aim for 4 minutes 30 seconds, including pauses for the audience to read the evid
 ## Before recording
 
 1. Install Node 24. In a clean checkout, run `npm ci --ignore-scripts` and `npm run verify`. Look for the final recovery pass. The damaged-checkpoint message in that test is intentional.
-2. Run `npm run demo:showcase`. Keep the terminal open and load [the rehearsal](http://127.0.0.1:4400/). The local server has run the transactions with generated test wallets. Describe this as a replay. Restarting creates a new deployment with different transaction hashes.
+2. Run `npm run demo:showcase`. Wait for the settlement check to pass. Keep the terminal open and load the URL it prints, normally [the rehearsal](http://127.0.0.1:4400/). If another rehearsal is running, use the new port shown in this terminal. The local server has run the transactions with generated test wallets. Describe this as a replay. Restarting creates a new deployment with different transaction hashes.
 3. Set the browser zoom so that the dashboard text is readable in the recording. Close unrelated tabs and notifications. Record only the application and the contract source. Keep personal account details and secrets off screen.
 4. Rehearse the two blocked transactions and the history selector once. Set Activity back to **All outcomes**, restore **Sample receipt**, then reload **Overview**.
 
