@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Run a campaign · AidLock</title>
+<style>
+__STYLE__
+main{max-width:960px;margin:40px auto}
+h1{font-size:clamp(32px,5vw,50px)}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:24px 0}
+.stats{background:var(--ink);display:grid;grid-template-columns:repeat(4,1fr);color:#c6dedc;padding:24px;gap:14px;font-size:14px}
+.stats b{display:block;color:white;font-size:32px}
+.stats div:nth-child(3) b{color:var(--mint)}
+.decision{padding:28px}
+h2{font-size:24px;margin-bottom:10px}
+button{border:1px solid var(--line);background:white;font-weight:600;min-height:46px;border-radius:9px;padding:10px 16px}
+button.primary{border:0}
+button:hover{background:#edf7f3}
+button:disabled{opacity:.65;cursor:wait}
+summary{display:flex;align-items:center;gap:14px;cursor:pointer;padding:15px 0;border-top:1px solid var(--line);font-weight:600}
+summary span{margin-left:auto;color:var(--green);font-size:14px}
+summary:after{content:"+"}
+details[open] summary:after{content:"−"}
+.blocked span{color:#9a440f}
+code{display:block;font-size:13px;overflow-wrap:anywhere;margin:3px 0 12px}
+#logs{margin-top:12px}
+#info{font-size:14px}
+#alert{color:#983d10}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);padding:18px}.decision{padding:18px}.actions button{width:100%}summary{font-size:14px;gap:8px}main{margin-top:24px}nav a:last-child{display:none}}
+</style>
+<header><nav><a class="brand" href="./">AidLock</a><a href="./">Overview</a><a href="demo/compare.html">Compare</a><a href="./#pitch">Video pitch</a></nav></header>
+<main>
+<small>Browser EVM · Test wei only</small>
+<h1>Run a relief campaign</h1>
+<p>A fresh Solidity contract runs in this tab. All roles use temporary test accounts. No wallet or real funds are needed. Reloading clears this run.</p>
+<section class="panel">
+<div class="stats"><div>Available<b>—</b></div><div>Reserved<b>—</b></div><div>Centre paid<b>—</b></div><div>Refunded<b>—</b></div></div>
+<div class="decision">
+<div role="status"><h2 id="question">Can two centres claim the same kit?</h2>
+<p id="guide">Fund the contract with 100 test wei. The family authorizes both centres, then centre A claims voucher V07 for 10.</p></div>
+<p id="alert" role="alert"></p>
+<div class="actions" id="actions"><button class="primary" id="start">Deploy &amp; claim →</button><a href="demo/compare.html">Watch a recorded run</a></div>
+</div></section>
+<div class="row"><h2>Transaction receipts</h2><button id="save" hidden>Save JSON</button></div>
+<p id="info">Each receipt includes a transaction hash and gas used. The app checks that all 100 test wei are accounted for after every transaction.</p>
+<div id="logs"></div>
+</main>
+<script src="demo/ethers.js"></script>
+<script src="lab.js"></script>
+<script>
+const el=id=>document.getElementById(id), log=[];
+function update(row){
+  log.push(row);
+  document.querySelectorAll('.stats b').forEach((b,i)=>b.textContent=row.values[i]);
+  const d=document.createElement('details'), s=document.createElement('summary'), tag=document.createElement('span');
+  tag.textContent=row.blocked?'Reverted':'Confirmed';
+  if(row.blocked)d.className='blocked';
+  s.append('#'+row.block+' · '+row.label,tag);
+  d.append(s);
+  if(row.reason){
+    const reason=document.createElement('p');
+    reason.textContent='Contract check before submission · '+row.reason;
+    d.append(reason);
+  }
+  const balance=document.createElement('p');
+  const [available,reserved,paid,refund]=row.values;
+  balance.textContent='After this block · '+available+' available, '+reserved+' reserved, '+paid+' paid, '+refund+' refunded';
+  d.append(balance);
+  for(const [name,value] of [['Transaction',row.hash],['Contract',row.contract],['Gas used',row.gas]]){
+    const code=document.createElement('code');code.textContent=value;d.append(name,code);
+  }
+  el('logs').prepend(d);
+  el('save').hidden=false;
+}
+el('save').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({network:'In-browser Ganache',transactions:log},null,2)],{type:'application/json'}));
+  a.download='AidLock-browser-run.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function stage(title,description,...buttons){
+  el('question').textContent=title;el('guide').textContent=description;
+  el('actions').replaceChildren(...buttons.map(([label,action],i)=>{
+    const b=document.createElement('button');b.textContent=label;
+    if(!i)b.className='primary';b.onclick=()=>execute(action);return b;
+  }));
+}
+async function execute(action){
+  el('actions').replaceChildren();el('question').textContent='Processing local transactions…';
+  el('guide').textContent='Keep this tab open. Confirmed transactions appear below.';
+  try{await action();}
+  catch(error){
+    el('alert').textContent=error.shortMessage||error.message;
+    stage('Campaign stopped','The last verified balances are shown. Reload to start over or open the recorded walkthrough.',['Restart',()=>location.reload()],['Open replay',()=>location.assign('demo/compare.html')]);
+  }
+}
+el('start').onclick=()=>execute(async()=>{
+  el('guide').textContent='Loading the local blockchain engine. The first download is about 8 MB.';
+  await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='ganache.min.js';script.onload=resolve;
+    script.onerror=()=>reject(Error('Could not load the blockchain engine.'));document.head.append(script);
+  });
+  const run=await campaign(Ganache,ethers,__ARTIFACT__,update);
+  const finish=confirmed=>async()=>{
+    await run.finish(confirmed);
+    stage(confirmed?'One kit paid. 90 refunded.':'No payout. All 100 refunded.',
+      confirmed?'The family signed for delivery. The centre withdrew 10 and the sponsor recovered 90.':'The test clock advanced through both deadlines. The sponsor recovered 90 unused units and then the disputed 10.',
+      ['Run again',()=>location.reload()],['Compare both outcomes',()=>location.assign('demo/compare.html#step-7')]);
+  };
+  stage('10 reserved. Nothing paid yet.','Try a duplicate claim at B. Then two reviewers will approve A’s receipt, the family will dispute delivery and A will try to withdraw.',
+    ['Test both safeguards →',async()=>{
+      await run.challenge();
+      stage('Both attempts were blocked.','The contract rejected the second claim and the disputed withdrawal. Choose the family’s response. The test clock will advance to settlement.',
+        ['Confirm delivery',finish(true)],['Leave dispute unresolved',finish(false)]);
+    }]);
+});
+</script>
+</html>

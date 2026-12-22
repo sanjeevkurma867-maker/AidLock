@@ -21,3 +21,13 @@ for(const ext of ['mp4','srt'])copyFileSync('pitch-output/AidLock-Pitch.'+ext,ou
 copyFileSync('pitch-output/poster.jpg',output+'/poster.jpg');
 writeFileSync(output+'/index.html',html);
 writeFileSync(output+'/.nojekyll','');
+
+const {artifact}=await import('../compile.mjs');
+const styles=html.split('<style>')[1].split('</style>')[0];
+const lab=readFileSync('showcase/lab.html','utf8')
+  .replace('__STYLE__',()=>styles).replace('__ARTIFACT__',()=>JSON.stringify(artifact));
+writeFileSync(output+'/lab.html',lab);
+copyFileSync('showcase/lab.js',output+'/lab.js');
+for(const file of ['ganache.min.js','ganache.min.js.LICENSE.txt'])
+  copyFileSync('node_modules/ganache/dist/web/'+file,output+'/'+file);
+copyFileSync('node_modules/ganache/LICENSE',output+'/ganache-LICENSE.txt');

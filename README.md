@@ -1,10 +1,12 @@
 # AidLock | One voucher, one payout
 
-[Open the interactive demo](https://sanjeevkurma867-maker.github.io/AidLock/) · [Watch the 4:30 pitch](https://sanjeevkurma867-maker.github.io/AidLock/#pitch) · [Compare payouts](https://sanjeevkurma867-maker.github.io/AidLock/demo/compare.html#step-4)
+[Run a fresh contract](https://sanjeevkurma867-maker.github.io/AidLock/lab.html) · [Open the interactive demo](https://sanjeevkurma867-maker.github.io/AidLock/) · [Watch the 4:30 pitch](https://sanjeevkurma867-maker.github.io/AidLock/#pitch) · [Compare payouts](https://sanjeevkurma867-maker.github.io/AidLock/demo/compare.html#step-4)
 
 **Two reviewers approved the claim. The family says the food kit never arrived. Should the centre get paid?**
 
-Switch between delivery confirmed and dispute unresolved in the demo. Open the linked block to check how the same 100 test wei produced different payouts. The hosted demo replays two recorded local campaigns. To create transactions yourself, follow the local setup below.
+Switch between delivery confirmed and dispute unresolved in the demo. Open the linked block to check how the same 100 test wei produced different payouts. **Run a campaign** deploys a new contract in a private browser EVM. Select **Deploy & claim**, then **Test both safeguards**. Expand either reverted transaction to check its hash, gas and post-block balances. Choose a delivery outcome, save the receipt list as JSON and repeat with the other outcome. The JSON is a run log, separate from the recorded settlement reports.
+
+The browser downloads Ganache on demand (about 8 MB). It uses generated test accounts in one tab and advances the local clock for settlement. Reloading discards the run. No extension, deposit or public network is involved. The dashboard and comparison pages replay two separate recorded campaigns. For a persistent local node and optional wallet flows, use the setup below.
 
 ## How it works
 
