@@ -314,9 +314,10 @@
       <p>Use this exact RPC URL. Another local campaign may also use chain ID 1337. Connect before issuance and select your role. After refreshing, reconnect the same account. No deposit, secret phrase or real funds are needed.</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
-    <dialog id="confirm">
+    <dialog id="confirm" aria-labelledby="question" aria-describedby="consequence">
       <h2 id="question"></h2>
       <p id="consequence"></p>
+      <dl id="authorization" hidden></dl>
       <form method="dialog" class="buttons">
         <button value="cancel" autofocus>Cancel</button
         ><button value="yes" class="primary">Confirm</button>

@@ -592,6 +592,11 @@ function warn(message) {
   lock(busy);
 }
 async function snapshot(op, retries = 3) {
+  // Capture the reviewed version before a wallet prompt can pause this tab.
+  const reviewed = op && state?.report ? {
+    "X-Expected-Block": state.report.blockHash,
+    "X-Expected-Seats": String(state.wallets.length),
+  } : {};
   let extras = {};
   try {
     if (op) extras = await walletHeaders(op);
@@ -614,6 +619,7 @@ async function snapshot(op, retries = 3) {
           "X-AidLock": "local",
           "X-Receipt": digest,
           "X-Round": state.contract,
+          ...reviewed,
           ...extras,
         }
       : {},
@@ -625,8 +631,9 @@ async function snapshot(op, retries = 3) {
     return snapshot(null, retries - 1);
   }
   if (op && [400, 409].includes(r.status)) {
-    const { error } = await r.json();
+    const { error, conflict } = await r.json();
     throw Object.assign(Error(error || "Check the current round and retry."), {
+      conflict,
       walletOnly: true,
     });
   }
@@ -644,8 +651,8 @@ async function request(op, background = false) {
         before.contract !== state?.contract ||
         before.audit.block !== state.audit.block ||
         before.closed !== state.closed ||
-        (op !== "Join" &&
-          JSON.stringify(before.wallets) !== JSON.stringify(state.wallets)) ||
+        before.report?.blockHash !== state.report?.blockHash ||
+        JSON.stringify(before.wallets) !== JSON.stringify(state.wallets) ||
         JSON.stringify(before.partners) !== JSON.stringify(state.partners) ||
         before.audit.warnings.length > 0
       ) {
@@ -695,7 +702,13 @@ async function request(op, background = false) {
     }
   } catch (e) {
     if (superseded()) return;
-    if (e.walletOnly) throw e;
+    if (e.walletOnly) {
+      if (e.conflict) {
+        await request();
+        throw Error("Another tab changed the campaign. Check the updated details before retrying.");
+      }
+      throw e;
+    }
     warn(
       op
         ? "Outcome unknown. Refresh and check history before retrying."
@@ -704,10 +717,22 @@ async function request(op, background = false) {
     if (!background) throw e;
   }
 }
-function ask(title, body) {
+function ask(title, body, op) {
   const d = el("confirm");
   el("question").textContent = title;
   el("consequence").textContent = body;
+  const details = el("authorization");
+  details.replaceChildren();
+  if (op) {
+    for (const [key, value] of signingDetails(state, op, sessionWallet?.address)) {
+      const term = document.createElement("dt");
+      const description = document.createElement("dd");
+      term.textContent = key;
+      description.textContent = value;
+      details.append(term, description);
+    }
+  }
+  details.hidden = !op;
   d.returnValue = "cancel";
   return new Promise((resolve) => {
     d.onclose = () => resolve(d.returnValue === "yes");
@@ -878,6 +903,7 @@ document.onclick = (e) => {
       !(await ask(
         "Report a missing kit?",
         "The dispute is public. Payment stays locked. You can confirm delivery later if the kit arrives before the deadline.",
+          op,
       ))
     )
       return;
@@ -886,6 +912,7 @@ document.onclick = (e) => {
       !(await ask(
         "Did you receive the kit?",
         "Confirm only after receiving it and checking the sealed receipt. This decision is final. Two reviewers must also approve.",
+          op,
       ))
     )
       return;
@@ -921,6 +948,7 @@ document.onclick = (e) => {
           revoke
             ? "Sign a revocation. It takes effect when confirmed, provided the voucher is still unused."
             : "Sign permission for one kit for up to ten minutes, ending earlier if the campaign closes.",
+          op,
         ))
       )
         return;
@@ -957,11 +985,12 @@ document.onclick = (e) => {
         digest !== batch.receipt ||
         !(await ask(
           "Sign as R" + (mySeat(state) + 1) + "?",
-          "Approve 10 test wei for NGO " +
+          "Approve " + batch.amount + " test wei for NGO " +
             (state.partners[0].won ? "A" : "B") +
             " against " +
             fileName +
             " in this local round. This vote cannot be undone.",
+          op,
         ))
       )
         return;

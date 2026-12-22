@@ -145,6 +145,8 @@ A signature records the holder’s statement. It cannot establish physical deliv
 
 Reconnection works while the server keeps the same round. A reset discards the campaign. Use saved mode to retain it across server restarts. AidLock does not store the MetaMask key or recover lost accounts.
 
+Before confirming a consent, delivery decision or vote, check the account, NGO and contract in the dialog. For a vote, compare the batch value and receipt digest. The dashboard sends the reviewed block hash and reviewer count with the action. If another tab changes the campaign during signing, the local server rejects the stale request and the dashboard refreshes. Review the new state before signing again. This check applies to dashboard requests. It does not invalidate a signature at the contract level.
+
 All local modes use chain ID 1337. AidLock checks the wallet’s deployment receipt against the campaign address when connecting and around signature requests. Use the exact RPC URL in **Network setup** for the chosen port.
 
 ## Optional MetaMask reviewer

@@ -198,3 +198,24 @@ test("Activity finds exact blocks and combines status, action and reason", () =>
   assert.deepEqual(filter(rows, "", "Reverted"), [failed]);
   assert.deepEqual(filter(rows, "", "All outcomes"), rows);
 });
+
+test("a wallet prompt cannot silently advance the reviewed block or retry a rejected signature", async () => {
+  const source = readFileSync("ui/app.js", "utf8");
+  const state = { contract: "round", report: { blockHash: "old" }, wallets: ["one"] };
+  const calls = [];
+  const snapshot = new Function("state", "digest", "fetch", "walletHeaders",
+    source.slice(source.indexOf("async function snapshot("), source.indexOf("async function request(")) +
+      ";return snapshot;",
+  )(state, "sealed", async (_, options) => {
+    calls.push(options.headers);
+    return Response.json({ conflict: true, error: "Changed" }, { status: 409 });
+  }, async () => {
+    state.report.blockHash = "new";
+    state.wallets.push("two");
+    return { "X-Approval": "signature" };
+  });
+  await assert.rejects(snapshot("Sign"), e => e.conflict && e.walletOnly);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]["X-Expected-Block"], "old");
+  assert.equal(calls[0]["X-Expected-Seats"], "1");
+});

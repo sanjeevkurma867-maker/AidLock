@@ -218,3 +218,39 @@ test("A stalled wallet read releases the UI with retry guidance", async () => {
     /timed out/,
   );
 });
+
+const signingDetails = new Function(
+  readFileSync("ui/wallet.js", "utf8") + ";return signingDetails",
+)();
+const reviewRound = {
+  audit: { chainId: "1337" }, contract: "campaign", holderWallet: "holder",
+  wallets: ["reviewer"], voucher: "voucher",
+  partners: [{ address: "first", nonce: "1" },
+    { address: "second", nonce: "3", won: true, amount: "25", receipt: "sealed" }],
+};
+test("consent preview identifies the chosen partner, signer and nonce", () => {
+  for (const op of ["Allow A", "Revoke B"]) {
+    const fields = Object.fromEntries(signingDetails(reviewRound, op));
+    assert.equal(fields.Beneficiary, "holder");
+    assert.equal(fields["NGO " + op.at(-1)], op === "Allow A" ? "first" : "second");
+    assert.equal(fields["Consent nonce"], op === "Allow A" ? "1" : "3");
+    assert.equal(fields["Voucher ID"], "voucher");
+    assert.equal(fields.Contract, "campaign");
+  }
+});
+test("a dispute does not present the receipt as accepted", () => {
+  const no = Object.fromEntries(signingDetails(reviewRound, "Dispute delivery"));
+  const yes = Object.fromEntries(signingDetails(reviewRound, "Confirm delivery"));
+  assert.equal(no.Delivery, "Not received");
+  assert.equal(no["Sealed receipt"], undefined);
+  assert.equal(yes["Sealed receipt"], "sealed");
+  assert.equal(yes["NGO B"], "second");
+});
+test("review preview uses the exact batch amount and excludes holder identifiers", () => {
+  assert.throws(() => signingDetails(reviewRound, "Sign", "stranger"), /signer/);
+  const fields = Object.fromEntries(signingDetails(reviewRound, "Sign", "reviewer"));
+  assert.equal(fields.Reviewer, "reviewer");
+  assert.equal(fields["Batch value"], "25 test wei");
+  assert.equal(fields["Sealed receipt"], "sealed");
+  assert.equal(fields["Voucher ID"], undefined);
+});

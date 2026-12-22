@@ -445,6 +445,16 @@ const server = createServer(async (req, res) => {
       return send(404, {});
     if (persistent && req.headers["x-round"] !== s.contract.target)
       return send(409, { error: "Saved campaign requires the current round." });
+    // The writer lock covers the version check and relay together. Registrations
+    // append seats without mining a block until the last seat starts a new round.
+    const expected = req.headers["x-expected-block"];
+    const seats = req.headers["x-expected-seats"];
+    if (expected !== undefined || seats !== undefined) {
+      if (req.headers["x-round"] !== s.contract.target ||
+          seats !== String(reviewers.length) ||
+          expected !== (await s.provider.getBlock("latest")).hash)
+        return send(409, { conflict: true, error: "Campaign changed. Review the latest state." });
+    }
     let result;
     try {
       result = await handleAction(req);

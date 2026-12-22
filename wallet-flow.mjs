@@ -147,6 +147,8 @@ try {
     });
     const result = await response.json();
     assert.equal(response.status, code, action + " " + (result.error || ""));
+    if (code === 409 && extra["x-expected-block"])
+      assert.equal(result.conflict, true);
     if (code === 200) {
       state = result;
       assert.deepEqual(result.audit.warnings, []);
@@ -177,7 +179,15 @@ try {
     Wallet.createRandom(),
   ];
   const join = (i) => ({ "x-address": seats[i].address });
-  await post("Join", join(0));
+  const version = () => ({
+    "x-expected-block": state.report.blockHash,
+    "x-expected-seats": String(state.wallets.length),
+  });
+  const emptySeats = version();
+  await post("Join", { ...join(0), ...emptySeats });
+  assert.equal(state.report.blockHash, emptySeats["x-expected-block"]);
+  await post("Join", { ...join(1), ...emptySeats }, 409);
+  await checkReaders();
   await restart();
   await checkReaders();
   await post("Join", join(0), 400);
@@ -199,7 +209,12 @@ try {
   await post("Allow A", {}, 400);
   const original = await consent("Allow A");
   await post("Allow B", original, 400);
-  await post("Allow A", original);
+  const reviewed = version();
+  const pendingB = await consent("Allow B");
+  await post("Allow A", { ...original, ...reviewed });
+  await post("Allow B", { ...pendingB, ...reviewed }, 409);
+  await checkReaders();
+  console.log("PASS: stale reviewer registration and delayed signed consent rejected before mining");
   await post("Allow A", original, 400);
   await post("Allow B", await consent("Allow B"));
   await post("Revoke A", await consent("Revoke A"));

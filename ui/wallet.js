@@ -248,3 +248,28 @@ async function connectExternal() {
   render(state);
   notify("Campaign deployment matched. No approval signed.");
 }
+
+// Display the scope of the requested authorization without exposing key material.
+function signingDetails(round, op, reviewer) {
+  const consent = /^(Allow|Revoke) [AB]$/.test(op);
+  const vote = op === "Sign";
+  if (!consent && !vote && !["Confirm delivery", "Dispute delivery"].includes(op))
+    return [];
+  const partner = consent ? round.partners["AB".indexOf(op.at(-1))] :
+    round.partners.find(p => p.won);
+  const signer = vote ? reviewer : round.holderWallet;
+  if (!partner || !signer || (vote && !round.wallets.includes(signer)))
+    throw Error("Check the signer and campaign before proceeding.");
+  const fields = [
+    ["Network", "Local EVM · " + round.audit.chainId],
+    [vote ? "Reviewer" : "Beneficiary", signer],
+    ["NGO " + (partner === round.partners[0] ? "A" : "B"), partner.address],
+  ];
+  if (vote) fields.push(["Batch value", partner.amount + " test wei"]);
+  else fields.push(["Voucher ID", round.voucher]);
+  if (consent) fields.push(["Consent nonce", partner.nonce]);
+  if (vote || op === "Confirm delivery") fields.push(["Sealed receipt", partner.receipt]);
+  if (op === "Dispute delivery") fields.push(["Delivery", "Not received"]);
+  fields.push(["Contract", round.contract]);
+  return fields;
+}

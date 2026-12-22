@@ -1068,3 +1068,15 @@ body:not(.activity) #filter-status {display:none}
   .showcase.has-story .heading button {flex:1;white-space:nowrap;padding-inline:8px}
   .showcase.has-story #export span {display:inline}
 }
+
+#confirm {width:480px;max-width:94vw;max-height:90dvh}
+#authorization {padding:14px 16px;background:#f1f7f5;border-radius:10px}
+#authorization dt {font-size:12px;color:var(--muted);font-weight:600}
+#authorization dd {margin:2px 0 10px;font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+#authorization dd:last-child {margin-bottom:0}
+#confirm .buttons {justify-content:flex-end}
+@media(max-width:480px) {
+  #confirm {padding:16px}
+  #authorization {padding:12px}
+  #confirm button {flex:1}
+}
