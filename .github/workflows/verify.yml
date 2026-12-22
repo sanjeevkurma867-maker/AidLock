@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, sanju/metamask-review]
 permissions:
   contents: read
 jobs:
@@ -19,16 +19,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run build
-      - run: npm test
-      - name: Verify the entire local claim and payout sequence
-        run: |
-          set -eu
-          node server.mjs &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:4398/state -o /dev/null
-          node smoke.mjs
-
-      - name: Verify dashboard wallet approvals
-        run: npm run test:wallet
+      - name: Test contracts, claim and payout flow, wallet approvals and crash recovery
+        run: npm run verify
+      - name: Generate both campaign outcomes from a clean checkout
+        run: npm run build:demo
+      - name: Validate and package the offline judge demo
+        run: npm run package:demo
