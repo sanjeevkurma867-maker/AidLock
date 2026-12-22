@@ -2,6 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 36'%3E%3Cpath fill='%23086b63' d='M16 0 31 6V20L16 36 1 20V6Z'/%3E%3Cpath fill='white' d='M6 19 16 8l10 11-4 4-6-7-6 7Z'/%3E%3C/svg%3E">
   <title>AidLock · Food kit distribution</title>
   <style>
     /*CSS*/
@@ -48,6 +49,7 @@
       </div>
     </header>
     <main class="wrap">
+      <!--OUTCOMES-->
       <div class="flex heading">
         <div>
           <div class="eyebrow">Flood relief <span>/</span> V07 <span id="storage-mode"></span></div>
@@ -71,7 +73,7 @@
             <button class="primary" id="verify-live">Verify current report</button>
             <label class="file"><svg class="ico"><use href="#upload" /></svg>Open JSON<input type="file" id="verify-file" accept=".json,application/json" /></label>
           </div>
-          <p class="muted">Open a settlement report or a block reference. Files stay in this browser. Node checks cannot prove physical delivery.</p>
+          <p class="muted">Open a settlement report or a block reference. Files stay in this browser. These checks cannot prove physical delivery.</p>
           <div class="history-controls">
             <label for="history-block">Balances after an action</label>
             <select id="history-block"></select>
@@ -80,7 +82,7 @@
           <details><summary>Test an altered payout</summary><p>Add 1 test wei to the reported payout in a temporary copy. Campaign funds and files stay unchanged.</p><button id="verify-altered">Check altered copy</button></details>
         </section>
         <section class="verify-result">
-          <small id="verify-source">Local blockchain</small>
+          <small id="verify-source">Campaign records</small>
           <h2 id="verify-result" role="status">Ready to check</h2>
           <p id="verify-detail">Choose a settlement report from this campaign.</p>
           <ol id="verify-steps">
@@ -312,7 +314,9 @@
       </form>
     </dialog>
     <script>
-      /*JS*/
+      ((fetch, isReplay) => {
+        /*JS*/
+      })(/*REPLAY*/ window.fetch.bind(window), false);
     </script>
   </body>
 </html>

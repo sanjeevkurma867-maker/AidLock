@@ -160,7 +160,7 @@ test("A slow refresh never locks controls or replaces a newer action", async () 
     const document = {hidden:false};
     ${part("async function run(", "function warn(")}
     ${part("async function request(", "function ask(")}
-    ${part("async function poll(", "setInterval(poll")}
+    ${part("async function poll(", "if (!isReplay) {")}
     return {poll, run};
   `);
   for (const fail of [false, true]) {

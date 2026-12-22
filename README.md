@@ -2,6 +2,8 @@
 
 A local Solidity prototype for two NGOs sharing a food voucher programme. A voucher reserves exactly 10 test wei for one NGO. Two distinct reviewers must approve the same sealed receipt before withdrawal. A protected voucher also requires the beneficiary to sign for delivery. Inspect local transaction hashes and balances from the browser.
 
+[Project abstract](ABSTRACT.md) · [Run the live local contract](#quick-start-for-judges) · [Compare two recorded outcomes](#compare-two-recorded-outcomes)
+
 ## Project progress
 
 | Milestone | Evidence |
@@ -29,6 +31,26 @@ Use Node 24 and npm. The current implementation is on the [review branch](https:
 Open the local URL printed after the settlement check passes. The rehearsal runs with generated wallets and test funds. It displays a completed campaign and accepts no new transactions. If port 4400 is busy, the server picks another free local port. Each server has its own campaign.
 
 For a terminal-only check, use `npm run judge:check` after installation. It starts an isolated campaign, checks its settlement against the local node and exits. The two rejected actions must leave 100 test wei held. The payment leaves 90 held and the refund leaves zero. An altered report must fail verification. A failing check exits with a nonzero status.
+
+## Compare two recorded outcomes
+
+After installing dependencies, run the following commands. Python 3 is only used to serve the generated files locally.
+
+    npm run build:demo
+    python3 -m http.server 4412 --bind 127.0.0.1 --directory web-demo
+
+Open [the comparison](http://127.0.0.1:4412/). Switch between **Confirmed** and **Unresolved**. Both independent test campaigns start with 100 test wei, two reviewer approvals and a delivery dispute.
+
+| Outcome | NGO payout | Sponsor refund | Final escrow |
+| --- | ---: | ---: | ---: |
+| Recipient confirms before the cutoff | 10 | 90 | 0 |
+| Dispute remains open through review expiry | 0 | 90 + 10 | 0 |
+
+In **Unresolved**, select **Review expired**. The 10 reserved units become available while still in escrow. Choose **Next** to see the final withdrawal, then **Verify current report** to inspect the two refund transactions.
+
+The build deploys two disposable local contracts, records the reads needed for each action and its parent block, then checks the saved responses using the settlement verifier. Only the generated `web-demo/` directory is intended for static hosting. It contains two HTML pages, the ethers browser module and its license. No server, account, signing key or RPC service is required to view it. Serve the files over HTTP or HTTPS.
+
+The recording lets viewers check internal consistency against the captured data. It cannot independently authenticate the recording or prove a live public deployment. Use the live local commands above to generate new transactions. Block references and reports are specific to one run. Do not mix files across outcomes or rebuilds.
 
 ## Interactive campaign and full tests
 

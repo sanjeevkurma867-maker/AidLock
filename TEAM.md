@@ -73,6 +73,12 @@ An auditor can take a small block reference and rebuild those totals without tak
 
 The result is one voucher, one payout, and a record of exactly when the money moved.
 
+## Optional 20-second comparison
+
+*For the recorded comparison only, open the two-outcome demo from the README. Replace the last part of the balance walkthrough with this comparison to stay under five minutes.*
+
+These are two recorded local runs. Both centres faced the same rules. In the first run the beneficiary confirmed delivery. In the second, the dispute stayed open. Watch the last 10 units move from reserved to available. The sponsor still has to withdraw them. Now the two refunds add up to 100.
+
 ## If judges ask for a live action
 
 Use a separate terminal and run `npm run dev`. Open [the interactive campaign](http://127.0.0.1:4398/). Under **Wallet options**, issue to a temporary holder wallet. Keep the tab open. Allow both NGOs, claim at A, seal the sample receipt and dispute delivery. Show the reserve before confirming. Follow the on-screen steps for review and withdrawal. This is a different chain from the rehearsal, so use its own report files.

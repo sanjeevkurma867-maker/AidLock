@@ -124,18 +124,26 @@ function milestones(s, selected) {
 // Only the scripted, read-only campaign has this sequence of outcomes.
 function rehearsalSteps(s) {
   if (!s?.showcase || !s.report || s.audit.warnings.length) return [];
+  const unresolved = s.outcome === "unresolved";
   const cases = [
     ["Claim at B", false, "Duplicate blocked", "NGO B tried to reuse the claimed voucher."],
     ["Pay A", false, "Payment frozen", "The recipient disputed delivery after two approvals."],
+    ...(unresolved ? [
+      ["Refund", true, "Unused funds returned", "The sponsor recovered 90. The disputed 10 stayed locked.", 0],
+      ["Release A", true, "Review expired", "The recipient never confirmed. The reserved 10 became refundable."],
+      ["Refund", true, "Full refund completed", "The sponsor recovered the final 10. The NGO received zero.", 1],
+    ] : [
     ["Pay A", true, "Payment released", "The recipient confirmed delivery. NGO A was paid."],
     ["Refund", true, "Balance returned", "Unused funds went back to the sponsor."],
+    ]),
   ];
   let previous = 0;
   const steps = [];
-  for (const [action, ok, title, description] of cases) {
+  for (const [action, ok, title, description, occurrence] of cases) {
     const matches = s.log.filter((row) => row.action === action && row.ok === ok);
-    if (matches.length !== 1) return [];
-    const { block } = matches[0];
+    matches.sort((a, b) => a.block - b.block);
+    if (matches.length !== (occurrence === undefined ? 1 : 2)) return [];
+    const { block } = matches[occurrence ?? 0];
     if (!Number.isSafeInteger(block) || block <= previous || block > s.audit.block)
       return [];
     steps.push({ block, ok, title, description });

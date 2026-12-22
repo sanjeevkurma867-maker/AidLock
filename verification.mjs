@@ -3,6 +3,7 @@ export function createVerifier(
   { Interface, AbiCoder, getAddress, isHexString, toQuantity },
   artifact,
   makeReport,
+  read = fetch,
 ) {
   function sameJson(a, b) {
     if (Object.is(a, b)) return true;
@@ -41,7 +42,7 @@ export function createVerifier(
     let index = 0;
     async function rpc(method, ...params) {
       const id = ++index;
-      const response = await fetch(url, {
+      const response = await read(url, {
         method: "POST",
         redirect: "error",
         headers: { "content-type": "application/json" },
@@ -239,6 +240,9 @@ export function createVerifier(
           reserved -= amount;
           available += amount;
         } else if (event === "Refunded") {
+          const header = await rpc("eth_getBlockByNumber", log.blockNumber, false);
+          check(header.hash === log.blockHash, "Refund block mismatch");
+          check(BigInt(header.timestamp) >= end, "Refund before deadline");
           check(amount > 0n && amount === available, "Unexpected refund");
           available -= amount;
           refunded += amount;

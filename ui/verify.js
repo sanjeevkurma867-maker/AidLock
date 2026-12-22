@@ -33,7 +33,7 @@ function clearVerification() {
   el("verify-result").className = "";
   el("verify-detail").textContent =
     "Choose a settlement report from this campaign.";
-  el("verify-source").textContent = "Local blockchain";
+  el("verify-source").textContent = isReplay ? "Recorded blocks" : "Local blockchain";
 }
 async function verifyInBrowser(mode, file) {
   clearVerification();
@@ -47,7 +47,7 @@ async function verifyInBrowser(mode, file) {
       : mode === "altered"
         ? "Altered copy · payout +1"
         : "Current report";
-  detail.textContent = "Reading the local node";
+  detail.textContent = isReplay ? "Reading recorded responses" : "Reading the local node";
   try {
     const current = await snapshot();
     if (!current.report) throw Error("Campaign audit unavailable.");
@@ -106,7 +106,9 @@ async function verifyInBrowser(mode, file) {
     title.className = "matched";
     detail.textContent =
       (reference
-        ? "Balances calculated from node records. No report was supplied for comparison."
+        ? (isReplay ? "Rebuilt from recorded responses." : "Rebuilt from the local node.") +
+          " No report was supplied for comparison."
+        : isReplay ? "All five checks passed against recorded responses. This does not authenticate the recording."
         : "All five checks passed against this local node.") +
       (latest.audit.block !== matched.block
         ? " Latest block " + latest.audit.block + "."

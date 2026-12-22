@@ -15,6 +15,7 @@
     "demo:resume": "npm run build && node server.mjs --resume",
     "test:recovery": "node wallet-flow.mjs --recovery",
     "demo:showcase": "npm run build && node server.mjs --showcase",
+    "build:demo": "npm run build && node server.mjs --showcase --pack && node server.mjs --showcase --unresolved --pack",
     "judge:check": "npm run build && node server.mjs --showcase --check"
   },
   "dependencies": {

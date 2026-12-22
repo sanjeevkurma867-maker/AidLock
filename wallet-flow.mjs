@@ -609,6 +609,18 @@ let state;
     console.log(
       "PASS: read-only rehearsal, two blocked transactions and five verification stages",
     );
+    const confirmed = state.report;
+    await stop();
+    await launch(["--showcase", "--unresolved"]);
+    state = await (await fetch(origin + "/state")).json();
+    assert.equal(state.outcome, "unresolved");
+    assert.deepEqual(state.balances, [0, 0, 0, 100]);
+    assert.deepEqual(state.report.transfers.map((t) => [t.kind, t.amountWei]),
+      [["Refunded", "90"], ["Refunded", "10"]]);
+    assert.throws(() => readEvidence(confirmed, state), /different campaign/);
+    await verify(state.report);
+    await post("Refund", {}, 403);
+    console.log("PASS: disputed delivery never paid, two refunds verified, foreign report rejected");
   }
   if (resume) {
     await stop();

@@ -11,7 +11,7 @@ const { signConsent, signDelivery, approvalMessage } = new Function(
     source("external") +
     "\nreturn {signConsent,signDelivery,approvalMessage}",
 )();
-export async function rehearse(initial, handleAction) {
+export async function rehearse(initial, handleAction, unresolved = false) {
   let state = initial;
   const holder = Wallet.createRandom();
   const reviewers = Array.from({ length: 3 }, () => Wallet.createRandom());
@@ -32,7 +32,7 @@ export async function rehearse(initial, handleAction) {
     });
     assert.equal(status, 200, action);
     assert.deepEqual(next.audit.warnings, []);
-    if (action !== "Join" && action !== "Advance 1h") {
+    if (action !== "Join" && action !== "Advance 1h" && action !== "End review") {
       assert.notEqual(next.log[0].hash, previous, action);
       assert.equal(next.log[0].ok, success, action);
     }
@@ -63,6 +63,20 @@ export async function rehearse(initial, handleAction) {
   );
   await step("Pay A", {}, false);
   assert.deepEqual(state.balances, [90, 10, 0, 0]);
+  if (unresolved) {
+    await step("Advance 1h");
+    await step("Refund");
+    assert.deepEqual(state.balances, [0, 10, 0, 90]);
+    await step("End review");
+    await step("Release A");
+    assert.deepEqual(state.balances, [10, 0, 0, 90]);
+    await step("Refund");
+    assert.deepEqual(state.balances, [0, 0, 0, 100]);
+    assert.equal(state.report.counts.Paid, 0);
+    assert.equal(state.report.counts.DeliveryConfirmed, 0);
+    assert.equal(state.report.counts.ReserveReleased, 1);
+    return;
+  }
   await step(
     "Confirm delivery",
     await signDelivery(holder, state, true, digest),

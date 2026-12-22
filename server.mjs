@@ -10,7 +10,9 @@ import { randomBytes } from "node:crypto";
 import { setup, mine } from "./chain.mjs";
 const persistent = process.argv.includes("--resume");
 const showcase = process.argv.includes("--showcase");
-const checkOnly = showcase && process.argv.includes("--check");
+const pack = showcase && process.argv.includes("--pack");
+const unresolved = showcase && process.argv.includes("--unresolved");
+const checkOnly = showcase && (process.argv.includes("--check") || pack);
 let checking = false;
 if (showcase && persistent)
   throw Error("Showcase requires a disposable chain.");
@@ -141,6 +143,7 @@ async function snapshot() {
   return {
     persistent,
     showcase,
+    ...(showcase ? { outcome: unresolved ? "unresolved" : "confirmed" } : {}),
     wallets: reviewers,
     audit: ledger,
     report: ledger.warnings.length
@@ -187,7 +190,7 @@ async function start() {
   }
   if (showcase) {
     const { rehearse } = await import("./showcase.mjs");
-    await rehearse(await snapshot(), handleAction);
+    await rehearse(await snapshot(), handleAction, unresolved);
     const { explainRevert } = await import("./replay.mjs");
     for (const entry of log.filter((row) => !row.ok))
       entry.replay = await explainRevert(s, entry);
@@ -195,6 +198,10 @@ async function start() {
     checking = true;
     try {
       const results = await checkRehearsal(await snapshot(), "http://" + host);
+      if (pack) {
+        const { exportReplay } = await import("./export-replay.mjs");
+        await exportReplay(await snapshot(), "http://" + host + "/rpc");
+      }
       console.log("AidLock · local rehearsal · test wei");
       for (const line of results) console.log(line);
       console.log("PASS: settlement verified and altered payout rejected");

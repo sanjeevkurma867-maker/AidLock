@@ -1,4 +1,4 @@
-const walletLibrary = () => import("/ethers.js");
+const walletLibrary = () => import("./ethers.js");
 const el = (id) => document.getElementById(id);
 const btn = (op, label = op, highlight = false) =>
   '<button data-op="' +
@@ -207,6 +207,8 @@ function showProgress(s) {
 }
 function renderRehearsal(s) {
   const steps = rehearsalSteps(s);
+  el("case-heading").textContent = s.outcome === "unresolved"
+    ? "No confirmation, no payout" : "One kit, one payout";
   el("rehearsal").hidden = !steps.length;
   const pair = el("summary-pair");
   const voucher = el("voucher");
@@ -254,7 +256,8 @@ function render(s) {
     : s.persistent
       ? "Saved locally"
       : "Temporary session";
-  el("network").textContent = "Local EVM · Block " + a.block;
+  el("network").textContent = (isReplay ? "Replay" : "Local EVM") + " · Block " + a.block;
+  el("refresh").hidden = isReplay;
   el("held").textContent = a.held;
   el("deposit").textContent = a.deposit + " test wei deposited";
   el("allocation-bar").replaceChildren(...s.balances.flatMap((amount, i) => {
@@ -666,7 +669,8 @@ async function request(op, background = false) {
     el("warning").hidden = true;
     document.body.classList.remove("offline");
     if (changed || !background) render(s);
-    el("sync").textContent = "Last checked " + new Date().toLocaleTimeString();
+    el("sync").textContent = isReplay ? "Recorded data · No live updates" :
+      "Last checked " + new Date().toLocaleTimeString();
     if (s.audit.warnings.length)
       warn("Ledger check failed. Review the audit before continuing.");
     if (op) {
@@ -727,7 +731,7 @@ document.onclick = (e) => {
     return;
   }
   const link = e.target.closest("a");
-  if (link && link.hash === location.hash) {
+  if (link?.hash && link.href === location.href) {
     e.preventDefault();
     window.scrollTo(0, 0);
     return;
@@ -973,8 +977,10 @@ async function poll() {
     polling = false;
   }
 }
-setInterval(poll, 4000);
-document.addEventListener("visibilitychange", poll);
+if (!isReplay) {
+  setInterval(poll, 4000);
+  document.addEventListener("visibilitychange", poll);
+}
 route();
 run(async () => {
   await original();

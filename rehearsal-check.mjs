@@ -17,12 +17,19 @@ export async function checkRehearsal(state, origin) {
   const final = await verifyReport(state.report, endpoint, (stage) => stages.push(stage));
   assert.deepEqual(stages, ["block", "deployment", "events", "escrow", "report"]);
   const steps = rehearsalSteps(state);
-  assert.equal(steps.length, 4, "Incomplete judge walkthrough");
+  const unresolved = state.outcome === "unresolved";
+  assert.equal(steps.length, unresolved ? 5 : 4, "Incomplete judge walkthrough");
   const expected = [
     ["90", "10", "0", "0", "100"],
     ["90", "10", "0", "0", "100"],
+    ...(unresolved ? [
+      ["0", "10", "0", "90", "10"],
+      ["10", "0", "0", "90", "10"],
+      ["0", "0", "0", "100", "0"],
+    ] : [
     ["90", "0", "10", "0", "90"],
     ["0", "0", "10", "90", "0"],
+    ]),
   ];
   const lines = [];
   for (const [index, step] of steps.entries()) {
@@ -30,7 +37,7 @@ export async function checkRehearsal(state, origin) {
     const after = await verifyReport.reconstruct(report, endpoint);
     const { available, reserved, paid, refunded } = after.balancesWei;
     assert.deepEqual([available, reserved, paid, refunded, after.heldWei], expected[index]);
-    assert.equal(after.transfers.length, Math.max(0, index - 1));
+    assert.equal(after.transfers.length, (unresolved ? [0, 0, 1, 1, 2] : [0, 0, 1, 2])[index]);
     if (!step.ok) {
       const before = await verifyReport.reconstruct(parent, endpoint);
       assert.deepEqual(before.balancesWei, after.balancesWei);

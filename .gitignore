@@ -4,3 +4,4 @@ node_modules/
 
 # Generated from ui/ by npm run build
 /index.html
+/web-demo/
