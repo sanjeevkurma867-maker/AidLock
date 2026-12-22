@@ -5,9 +5,13 @@ import { createVerifier } from "./verification.mjs";
 import { makeReport } from "./report.mjs";
 import ganache from "ganache";
 import { BrowserProvider, Wallet, Contract, Signature, id } from "ethers";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { artifact } from "./compile.mjs";
-import { preview, reconstruct } from "./network.mjs";
+import { preview, reconstruct, checkDeployment } from "./network.mjs";
 import { verifyReport } from "./verify-report.mjs";
 const { signConsent, signDelivery, approvalMessage } = new Function(
   ["consent", "external"]
@@ -64,6 +68,44 @@ test("Portable campaign on isolated chain 31337 with a read-only preview and his
   const tx = await sponsor.sendTransaction(plan.unsigned);
   const receipt = await tx.wait();
   const contract = receipt.contractAddress;
+  const audited = await checkDeployment(config, url, tx.hash);
+  assert.equal(audited.reference.contract, contract);
+  assert.equal(audited.creationHash, plan.creationHash);
+  assert.equal(audited.report.heldWei, "100");
+  assert.equal(audited.gasUsed, String(receipt.gasUsed));
+  assert.equal(audited.executionFeeWei, String(receipt.fee));
+  assert.equal(await provider.getBlockNumber(), receipt.blockNumber);
+  await verifyReport(audited.report, url);
+  await t.test("deployment CLI emits reusable evidence without RPC URL or account list", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "aidlock-check-"));
+    try {
+      const file = join(directory, "campaign.json");
+      writeFileSync(file, JSON.stringify(config));
+      const { stdout } = await promisify(execFile)(process.execPath,
+        ["network.mjs", "check-deployment", file, tx.hash],
+        { env: { ...process.env, AIDLOCK_RPC: url }, timeout: 30000 });
+      const evidence = JSON.parse(stdout);
+      assert.deepEqual(evidence, audited);
+      assert.ok(!stdout.includes(url));
+      for (const value of [sponsor.address, issuer.address, r1.address, a.address])
+        assert.ok(!stdout.toLowerCase().includes(value.toLowerCase()));
+      assert.deepEqual(await reconstruct(evidence.reference, url), evidence.report);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+  await t.test("rejects a changed runtime byte despite correct constructor and receipt", async (t) => {
+    const read = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", async (endpoint, options) => {
+      const response = await read(endpoint, options);
+      if (JSON.parse(options.body).method !== "eth_getCode") return response;
+      const payload = await response.json();
+      const code = payload.result;
+      payload.result = (code.startsWith("0x00") ? "0x01" : "0x00") + code.slice(4);
+      return Response.json(payload);
+    });
+    await assert.rejects(checkDeployment(config, url, tx.hash), /Runtime differs/);
+  });
   const c = new Contract(contract, artifact.abi, relay);
   assert.equal(await c.issuer(), issuer.address);
   const voucher = id("isolated-network-voucher"),
@@ -184,6 +226,26 @@ test("Portable campaign on isolated chain 31337 with a read-only preview and his
     });
   }
   await verifyReport(pending, url);
+  await t.test("deployment audit remains pinned after payout and expiry", async () => {
+    assert.deepEqual(await checkDeployment(config, url, tx.hash), audited);
+    assert.equal(await provider.getBlockNumber(), report.block);
+  });
+  for (const [name, patch, reason] of [
+    ["wrong sponsor", { sponsor: relay.address }, /Sponsor differs/],
+    ["swapped roles", { ngoA: b.address, ngoB: a.address }, /roles/],
+    ["replaced reviewer", { reviewer1: relay.address }, /roles/],
+    ["changed issuer", { issuer: relay.address }, /roles/],
+    ["changed budget", { depositWei: "200" }, /Deposit differs/],
+    ["changed unit price", { priceWei: "20" }, /price/],
+    ["changed deadline", { deadline: config.deadline + 1 }, /deadline/],
+  ]) {
+    await t.test("deployment rejects " + name, async () => {
+      await assert.rejects(checkDeployment({ ...config, ...patch }, url, tx.hash), reason);
+    });
+  }
+  await t.test("a payout transaction is not a deployment", async () => {
+    await assert.rejects(checkDeployment(config, url, report.transfers[0].transaction), /direct deployment/);
+  });
   await assert.rejects(
     verifyReport({ ...report, heldWei: "1" }, url),
     /differs/,

@@ -2,12 +2,13 @@
 import {
   Interface,
   getAddress,
+  getCreateAddress,
   isHexString,
   ZeroAddress,
   toQuantity,
   keccak256,
 } from "ethers";
-import { artifact } from "./compile.mjs";
+import { artifact, expectedRuntime } from "./compile.mjs";
 import { verifyReport } from "./verify-report.mjs";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -72,7 +73,7 @@ async function network(url, expected) {
   );
   return rpc;
 }
-export async function preview(config, url) {
+function campaign(config) {
   const { chainId, deadline } = config;
   ensure(chainId !== "1", "Ethereum mainnet disabled");
   const sponsor = address(config.sponsor),
@@ -87,6 +88,16 @@ export async function preview(config, url) {
     deposit >= price && deposit % price === 0n,
     "Fund a whole number of kits",
   );
+  ensure(Number.isSafeInteger(deadline) && deadline > 0, "Invalid deadline");
+  const data =
+    "0x" +
+    artifact.evm.bytecode.object +
+    new Interface(artifact.abi).encodeDeploy([roles, price, deadline]).slice(2);
+  const tx = { from: sponsor, data, value: toQuantity(deposit) };
+  return { chainId, deadline, sponsor, roles, price, deposit, data, tx };
+}
+export async function preview(config, url) {
+  const { chainId, deadline, sponsor, roles, price, deposit, data, tx } = campaign(config);
   const rpc = await network(url, chainId);
   const head = await rpc("eth_getBlockByNumber", "latest", false);
   const now = Number(BigInt(head.timestamp));
@@ -94,11 +105,6 @@ export async function preview(config, url) {
     Number.isSafeInteger(deadline) && deadline >= now + 300,
     "Deadline must be at least five minutes after the latest block",
   );
-  const data =
-    "0x" +
-    artifact.evm.bytecode.object +
-    new Interface(artifact.abi).encodeDeploy([roles, price, deadline]).slice(2);
-  const tx = { from: sponsor, data, value: toQuantity(deposit) };
   const [gas, rate, balance] = await Promise.all([
     rpc("eth_estimateGas", tx),
     rpc("eth_gasPrice"),
@@ -119,6 +125,74 @@ export async function preview(config, url) {
     deadline,
     roles: Object.fromEntries(roleNames.map((name, i) => [name, roles[i]])),
     unsigned: { ...tx, chainId: toQuantity(BigInt(chainId)) },
+  };
+}
+// Audit the actual mined transaction against the original campaign file.
+// The preview's fee estimate and submission window do not apply retroactively.
+export async function checkDeployment(config, url, deployment) {
+  ensure(isHexString(deployment, 32), "Invalid deployment transaction");
+  const { chainId, deadline, sponsor, roles, price, deposit, data } = campaign(config);
+  const rpc = await network(url, chainId);
+  const [tx, receipt] = await Promise.all([
+    rpc("eth_getTransactionByHash", deployment),
+    rpc("eth_getTransactionReceipt", deployment),
+  ]);
+  ensure(tx.hash === deployment && receipt.transactionHash === deployment &&
+    tx.to === null && receipt.to === null && receipt.status === "0x1",
+    "Expected a successful direct deployment");
+  ensure(address(tx.from) === sponsor && address(receipt.from) === sponsor,
+    "Sponsor differs from campaign");
+  ensure(BigInt(tx.value) === deposit, "Deposit differs from campaign");
+  ensure(tx.input === data, "Code, roles, price or deadline differ from campaign");
+  const contract = address(receipt.contractAddress);
+  ensure(contract === getCreateAddress({ from: sponsor, nonce: tx.nonce }),
+    "Unexpected deployed address");
+  const tag = receipt.blockNumber;
+  const block = Number(BigInt(tag));
+  ensure(Number.isSafeInteger(block) && block > 0 && toQuantity(block) === tag &&
+    tx.blockNumber === tag && tx.blockHash === receipt.blockHash &&
+    tx.transactionIndex === receipt.transactionIndex, "Inconsistent deployment position");
+  const header = await rpc("eth_getBlockByNumber", tag, false);
+  ensure(header.number === tag && header.hash === receipt.blockHash &&
+    isHexString(header.hash, 32) &&
+    header.transactions?.[Number(BigInt(receipt.transactionIndex))] === deployment,
+    "Deployment absent from selected block");
+  ensure(BigInt(header.timestamp) < BigInt(deadline), "Campaign closed before deployment");
+  const code = await rpc("eth_getCode", contract, tag);
+  ensure(isHexString(code) && code !== "0x", "Missing deployed code");
+  const reviewDeadline = BigInt(deadline) + 86400n;
+  const expectedCode = expectedRuntime({
+    sponsor, issuer: roles[5], price, deposit, deadline, reviewDeadline,
+  });
+  ensure(code.toLowerCase() === expectedCode, "Runtime differs from compiled AidLock");
+  const abi = new Interface(artifact.abi);
+  const checks = [
+    ["sponsor", sponsor], ["issuer", roles[5]], ["price", price],
+    ["deposit", deposit], ["deadline", BigInt(deadline)],
+    ["reviewDeadline", reviewDeadline],
+    ...roles.slice(0, 2).map(a => ["partner", true, [a]]),
+    ...roles.slice(2, 5).map(a => ["reviewer", true, [a]]),
+  ];
+  // Keep concurrent calls bounded even when a public endpoint is slow.
+  for (let i = 0; i < checks.length; i += 3) {
+    await Promise.all(checks.slice(i, i + 3).map(async ([name, expected, args = []]) => {
+      const call = { to: contract, data: abi.encodeFunctionData(name, args) };
+      const raw = await rpc("eth_call", call, tag);
+      ensure(abi.decodeFunctionResult(name, raw)[0] === expected,
+        "Contract setting differs: " + name);
+    }));
+  }
+  const reference = { chainId, contract, deployment, block, blockHash: header.hash };
+  const report = await reconstruct(reference, url);
+  ensure(report.depositWei === String(deposit), "Deployment accounting mismatch");
+  return {
+    schema: "aidlock/deployment-v1", reference,
+    creationHash: keccak256(data), runtimeHash: keccak256(code),
+    priceWei: String(price), kits: String(deposit / price), deadline,
+    gasUsed: String(BigInt(receipt.gasUsed)),
+    executionFeeWei: receipt.effectiveGasPrice == null ? null :
+      String(BigInt(receipt.gasUsed) * BigInt(receipt.effectiveGasPrice)),
+    report,
   };
 }
 export async function reconstruct(
@@ -155,16 +229,14 @@ if (
   try {
     const [, , action, file] = process.argv;
     ensure(
-      ["preview", "reconstruct"].includes(action) &&
+      ["preview", "reconstruct", "check-deployment"].includes(action) &&
         file &&
         process.env.AIDLOCK_RPC,
-      "Set AIDLOCK_RPC and supply preview or reconstruct plus a JSON filename",
+      "Set AIDLOCK_RPC and supply preview, reconstruct or check-deployment plus a JSON filename",
     );
     const config = JSON.parse(readFileSync(file, "utf8"));
-    const result = await (action === "preview" ? preview : reconstruct)(
-      config,
-      process.env.AIDLOCK_RPC,
-    );
+    const command = { preview, reconstruct, "check-deployment": checkDeployment }[action];
+    const result = await command(config, process.env.AIDLOCK_RPC, process.argv[4]);
     console.log(JSON.stringify(result, null, 2));
   } catch (e) {
     console.error(e.message);

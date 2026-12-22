@@ -12,6 +12,7 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Browser interface | [Dashboard sources](ui/) and [event reconciliation](audit.mjs) |
 | Duplicate claim protection | [Both transaction orders in a single block](race.mjs) |
 | Browser-signed approvals | [Three-tab review demo](signing/) and [signature checks](signing.test.mjs) |
+| Deployment verification | [Check the mined contract against the campaign](#verify-a-mined-test-deployment) and [isolated chain tests](network.test.mjs) |
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Solo rehearsal](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
@@ -229,6 +230,22 @@ For an unsigned preview, prepare a JSON object with these fields.
 | deadline | Unix seconds as a number, at least five minutes ahead of the latest block |
 
 Set `AIDLOCK_RPC` to an isolated test RPC that supports gas estimates. The dashboard's restricted RPC does not offer this method. Run `node network.mjs preview campaign.json` to inspect the creation data, role mapping, kit count and estimated fee. The preview does not sign or send transactions. Gas estimates can change. Use test networks only and keep credentials outside JSON and Git. Confirm the organizer's protocol before selecting a public network.
+
+## Verify a mined test deployment
+
+**Try it locally.** Run `node --test network.test.mjs` from the repository root. The test starts a disposable chain, funds a campaign from a generated account, checks the mined deployment, and then runs a claim through payout and refund. It changes one byte in a copy of the node response to demonstrate that the check fails. The test closes its node on exit. No wallet extension or external endpoint is needed.
+
+**For an existing direct deployment**, retain the original campaign JSON used for the preview. Obtain the creation transaction hash separately. Set `AIDLOCK_RPC` to the trusted test endpoint and `DEPLOYMENT_TX` to that hash. Run the following commands from the same source revision used to build the contract.
+
+    node network.mjs check-deployment campaign.json "$DEPLOYMENT_TX" > deployment-check.json
+    node -e 'const d=require("./deployment-check.json"); console.log(JSON.stringify(d.report))' > funding-report.json
+    node verify-report.mjs funding-report.json "$AIDLOCK_RPC"
+
+Stop if any command fails. The first command makes read-only requests and exits with a nonzero status on a mismatch. It checks the sponsor, transaction value, constructor input, deployed address and inclusion in the deployment block. It then compares the complete runtime code against the local build with the expected immutable values inserted at the compiler’s offsets. Historical calls check both NGOs, all three reviewers, the issuer, sponsor, unit price, deposit and deadlines.
+
+The output includes the deployment block reference, code hashes, kit capacity, gas usage and the settlement report at the **end of that block**. The execution fee uses the receipt’s effective gas price when available and excludes any separate network charges. Later transactions require a later settlement report. The output omits the RPC URL and role list. Public transaction hashes can still reveal participants.
+
+Use a node with historical code, call, log and balance access. These checks rely on that node and the original campaign file. They do not establish network finality, physical delivery or independent control of the accounts. The dashboard’s restricted local RPC cannot perform all of these reads.
 
 ## Check a settlement without the dashboard
 
