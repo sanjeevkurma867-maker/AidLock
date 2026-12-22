@@ -216,9 +216,21 @@ async function showNetworkCheck() {
 
 async function connectExternal() {
   const provider = window.ethereum;
+  const contract = state.contract;
+  const deployment = state.report?.deployment;
+  function requireCurrentCampaign() {
+    if (window.ethereum !== provider)
+      throw Error("Wallet changed. Reconnect before signing.");
+    if (stale || state?.contract !== contract ||
+        state?.report?.deployment !== deployment || state?.audit?.warnings?.length)
+      throw Error("Campaign changed or unavailable. Refresh and reconnect.");
+  }
   const ethers = await walletLibrary();
+  requireCurrentCampaign();
   await inspectNetwork(provider, state, ethers);
+  requireCurrentCampaign();
   const accounts = await provider.request({ method: "eth_requestAccounts" });
+  requireCurrentCampaign();
   if (!accounts?.length) throw Error("Select a test account.");
   const address = ethers.getAddress(accounts[0]);
   if (
@@ -237,7 +249,8 @@ async function connectExternal() {
   try {
     for (const event of events) provider.on?.(event, changed);
     await injectedSigner(candidate, ethers, state).check();
-    if (candidate.detached || window.ethereum !== provider)
+    requireCurrentCampaign();
+    if (candidate.detached)
       throw Error("Wallet changed. Reconnect before signing.");
   } finally {
     for (const event of events) provider.removeListener?.(event, changed);

@@ -431,7 +431,7 @@ try {
       "digest",
       source +
         `
-let state;
+let state, stale = false;
     function render(){}
     function notify(){}
     return {connectExternal,walletHeaders,detachExternal,set:s=>state=s,active:()=>connectedHolder(state)};`,

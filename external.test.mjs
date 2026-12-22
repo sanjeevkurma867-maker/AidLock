@@ -170,7 +170,7 @@ function walletFixture(override = () => undefined) {
     "window", "walletLibrary", "state", "notify", "render",
     readFileSync("ui/external.js", "utf8") + "\n" +
       readFileSync("ui/wallet.js", "utf8") +
-      "\nreturn {inspectNetwork,connectExternal,active:()=>!!sessionWallet}",
+      "\nlet stale = false; return {inspectNetwork,connectExternal,active:()=>!!sessionWallet,expire:()=>stale=true}",
   )({ ethereum: injected }, async () => ethers, round, () => {}, () => {});
   return { ...app, injected, round, calls, listeners };
 }
@@ -253,4 +253,22 @@ test("review preview uses the exact batch amount and excludes holder identifiers
   assert.equal(fields["Batch value"], "25 test wei");
   assert.equal(fields["Sealed receipt"], "sealed");
   assert.equal(fields["Voucher ID"], undefined);
+});
+
+test("Campaign changes cancel wallet access before a prompt, during it or at final lookup", async () => {
+  for (const phase of ["preflight", "prompt", "final"]) {
+    const f = walletFixture(({ method }, _, calls) => {
+      const prompted = calls.includes("eth_requestAccounts");
+      if (phase === "preflight" && method === "eth_getTransactionReceipt")
+        f.round.report.deployment = ethers.id("replacement");
+      if (phase === "prompt" && method === "eth_requestAccounts")
+        f.expire();
+      if (phase === "final" && prompted && method === "eth_getTransactionReceipt")
+        f.round.audit = { warnings: ["Outdated"] };
+    });
+    await assert.rejects(f.connectExternal(), /Refresh and reconnect/);
+    assert.equal(f.calls.includes("eth_requestAccounts"), phase !== "preflight");
+    assert.equal(f.active(), false);
+    assert.equal(f.listeners.size, 0);
+  }
 });
