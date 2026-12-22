@@ -182,6 +182,10 @@ For an automated HTTP check run `node smoke.mjs` in a second terminal. It resets
 
 Expand a transaction in **Activity** and select **Check balance changes**. The browser reconstructs the selected block and its parent, even when the parent has no transaction in the activity list. Changes cover all transactions in that block and exclude network fees. The funding block establishes the opening balance. In the rehearsal, compare the blocked payout with the successful payment and the refund.
 
+For a quick comparison, open **Payment frozen** on the overview. The transaction reverted, two approvals were recorded and 10 test wei stayed reserved. Choose **Next** to see the payment after confirmation. In the unresolved recording, compare **Review expired** with **Full refund completed**. The first makes the reserve available. The second transfers it to the sponsor.
+
+For each selected action the browser checks the transaction receipt against the block, sender, campaign, gas used and execution status. Expand **Block and transaction hashes** for the identifiers. The local demo mines one transaction per block. The action view refuses to attribute a shared block’s balance change to one transaction. Recorded responses can establish internal consistency only.
+
 On **Verify**, choose an action in **Balances after an action** and click **Rebuild from block**. Use the action names because block numbers can vary across campaigns. The browser reads the selected block hash, replays events and checks escrow at that height. **Save rebuilt report** exports the reconstructed result for a later comparison.
 
 | Look for this action in the rehearsal | Available | Reserved | Paid | Refunded | Held |

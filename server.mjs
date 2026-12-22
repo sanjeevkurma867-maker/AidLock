@@ -387,7 +387,7 @@ let startup;
 const server = createServer(async (req, res) => {
   // The verification pass must read the node while the dashboard is still gated.
   if (checking && req.url === "/rpc" && req.headers.host === host)
-    return reviewRpc(req, res, s.provider, s.contract.target, s.deployment);
+    return reviewRpc(req, res, s.provider, s.contract.target, s.deployment, log);
   if (!ready) await startup;
   if (!ready) {
     res.writeHead(503, { "Content-Type": "application/json" });
@@ -402,7 +402,7 @@ const server = createServer(async (req, res) => {
   };
   if (req.headers.host !== host) return send(403, {});
   if (req.url === "/rpc")
-    return reviewRpc(req, res, s.provider, s.contract.target, s.deployment);
+    return reviewRpc(req, res, s.provider, s.contract.target, s.deployment, log);
   if (req.method === "GET" && req.url === "/") {
     res.writeHead(200, { "Content-Type": "text/html;charset=utf-8" });
     return res.end(readFileSync(new URL("./index.html", import.meta.url)));

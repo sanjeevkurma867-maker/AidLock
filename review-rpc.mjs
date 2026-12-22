@@ -6,7 +6,7 @@ const getters = new Set(
     id(k + "()").slice(0, 10),
   ),
 );
-export async function reviewRpc(req, res, provider, contract, deployment) {
+export async function reviewRpc(req, res, provider, contract, deployment, log = []) {
   const allowed = new Set([
     "eth_chainId",
     "net_version",
@@ -72,8 +72,12 @@ export async function reviewRpc(req, res, provider, contract, deployment) {
           method === "eth_getTransactionByHash" ||
           method === "eth_getTransactionReceipt"
         ) {
-          if (arg !== deployment) throw Error();
-          params = [deployment];
+          // Receipt lookups are limited to the current campaign. Only the
+          // deployment transaction needs its full input returned.
+          if (arg !== deployment &&
+              (method !== "eth_getTransactionReceipt" || !log.some(row => row.hash === arg)))
+            throw Error();
+          params = [arg];
         }
         return { ...base, result: await provider.send(method, params) };
       } catch {

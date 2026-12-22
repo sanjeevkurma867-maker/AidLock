@@ -1024,3 +1024,15 @@ body:not(.activity) #filter-status {display:none}
   .outcome-links {width:100%}
   .outcome-links a {flex:1;text-align:center;padding:11px 6px}
 }
+
+.receipt-outcome {
+  grid-column:1/-1;
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:4px 12px;
+}
+.receipt-outcome strong {font-size:16px;color:var(--green)}
+.receipt-outcome.reverted strong {color:#93420d}
+.receipt-outcome p {flex-basis:100%;margin:2px 0 0;font-size:14px;color:var(--ink)}
+#verified-summary details code {display:block;overflow-wrap:anywhere;margin:4px 0 10px}

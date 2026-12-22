@@ -53,11 +53,11 @@ async function verifyInBrowser(mode, file) {
     if (!current.report) throw Error("Campaign audit unavailable.");
     let report = current.report,
       reference = false,
-      parent;
+      parent, transaction;
     if (mode === "history") {
       if (current.contract !== state?.contract)
         throw Error("Campaign changed. Refresh before rebuilding.");
-      ({ report, reference, parent } = await historicalReference(
+      ({ report, reference, parent, transaction } = await historicalReference(
         current,
         Number(el("history-block").value),
         location.origin + "/rpc",
@@ -92,10 +92,7 @@ async function verifyInBrowser(mode, file) {
     if (parent) {
       detail.textContent = "Checking the previous block…";
       const before = await verify.reconstruct(parent, location.origin + "/rpc");
-      const changes = balanceChanges(before, matched);
-      impact = changes.length
-        ? changes.join("  ·  ") + " test wei"
-        : "No change to campaign balances";
+      impact = actionImpact(before, matched, transaction);
     }
     const latest = await snapshot();
     if (latest.contract !== matched.contract || latest.report?.deployment !== matched.deployment)
@@ -130,12 +127,27 @@ async function verifyInBrowser(mode, file) {
     }
     const summary = el("verified-summary");
     summary.replaceChildren();
+    if (transaction) {
+      const proof = document.createElement("div");
+      proof.className = "receipt-outcome" + (transaction.reverted ? " reverted" : "");
+      const status = document.createElement("strong");
+      status.textContent = transaction.reverted ? "Transaction reverted" : "Transaction confirmed";
+      const info = document.createElement("span");
+      info.textContent = "Receipt matched · " + BigInt(transaction.gas).toLocaleString("en-US") + " gas used";
+      proof.append(status, info);
+      if (impact?.message) {
+        const explanation = document.createElement("p");
+        explanation.textContent = impact.message;
+        proof.append(explanation);
+      }
+      summary.append(proof);
+    }
     if (impact) {
       const change = document.createElement("div");
       change.className = "block-impact";
       const caption = document.createElement("span");
       caption.textContent = "Block " + parent.block + " → " + matched.block + " · excludes network fees";
-      change.append(caption, impact);
+      change.append(caption, impact.delta);
       summary.append(change);
     }
     const units = document.createElement("strong");
@@ -162,6 +174,13 @@ async function verifyInBrowser(mode, file) {
     const label = document.createElement("summary");
     label.textContent = "Block hash";
     details.append(label, hash);
+    if (transaction) {
+      label.textContent = "Block and transaction hashes";
+      const tx = document.createElement("code");
+      tx.textContent = transaction.hash;
+      details.append("Transaction", tx);
+      hash.before("Block");
+    }
     summary.append(details);
     renderTransfers(matched, latest);
     summary.hidden = false;

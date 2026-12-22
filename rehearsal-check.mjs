@@ -5,9 +5,9 @@ import { readFileSync } from "node:fs";
 
 const source = (name) =>
   readFileSync(new URL("./ui/" + name + ".js", import.meta.url), "utf8");
-const { historicalReference, rehearsalSteps } = new Function(
+const { historicalReference, rehearsalSteps, actionImpact } = new Function(
   source("history") + "\n" + source("progress") +
-  "\nreturn { historicalReference, rehearsalSteps }",
+  "\nreturn { historicalReference, rehearsalSteps, actionImpact }",
 )();
 
 export async function checkRehearsal(state, origin) {
@@ -33,13 +33,19 @@ export async function checkRehearsal(state, origin) {
   ];
   const lines = [];
   for (const [index, step] of steps.entries()) {
-    const { report, parent } = await historicalReference(state, step.block, endpoint);
+    const { report, parent, transaction } = await historicalReference(state, step.block, endpoint);
     const after = await verifyReport.reconstruct(report, endpoint);
     const { available, reserved, paid, refunded } = after.balancesWei;
     assert.deepEqual([available, reserved, paid, refunded, after.heldWei], expected[index]);
     assert.equal(after.transfers.length, (unresolved ? [0, 0, 1, 1, 2] : [0, 0, 1, 2])[index]);
+    assert.equal(transaction.reverted, !step.ok);
+    const before = await verifyReport.reconstruct(parent, endpoint);
+    const impact = actionImpact(before, after, transaction);
+    const expectedText = [/one claim/, /disputed/, ...(unresolved
+      ? [/received 90/, /became refundable/, /received 10/]
+      : [/NGO received 10/, /received 90/])];
+    assert.match(impact.message, expectedText[index]);
     if (!step.ok) {
-      const before = await verifyReport.reconstruct(parent, endpoint);
       assert.deepEqual(before.balancesWei, after.balancesWei);
       assert.equal(before.heldWei, after.heldWei);
       assert.equal(state.log.find((row) => row.block === step.block).replay.blockHash,
