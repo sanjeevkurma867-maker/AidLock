@@ -9,6 +9,7 @@ function connectedHolder(s) {
   );
 }
 function renderWallet(s) {
+  el("wallet-check").hidden = true;
   const n = s.wallets.length,
     seat = mySeat(s);
   const eligible = !s.issued && !s.closed && n < 3;
@@ -70,6 +71,7 @@ function renderWallet(s) {
   }
   if (eligible || n || s.externalHolder)
     el("wallet-actions").innerHTML +=
+      '<button id="inspect-network">Check network</button>' +
       '<button id="network-help">Network setup</button>';
   if (!s.issued && !s.closed && (n === 0 || n === 3))
     el("wallet-actions").innerHTML += btn(
@@ -195,18 +197,30 @@ function detachExternal() {
   if (state) render(state);
   notify("Wallet disconnected from this tab. Reconnect to sign.", true);
 }
+async function showNetworkCheck() {
+  const status = el("wallet-check");
+  status.hidden = false;
+  status.className = "";
+  status.textContent = "Checking the network and campaign without account access…";
+  try {
+    if (stale) throw Error("Refresh the campaign before checking the network.");
+    await inspectNetwork(window.ethereum, state, await walletLibrary());
+    status.className = "matched";
+    status.textContent =
+      "Network 1337 and campaign matched at check time. No account access or signature requested.";
+  } catch (error) {
+    status.className = "unmatched";
+    status.textContent = error.message || "Network unavailable. See Network setup.";
+  }
+}
+
 async function connectExternal() {
   const provider = window.ethereum;
-  if (!provider?.isMetaMask)
-    throw Error(
-      "Open this page in a browser with MetaMask, or use a test wallet.",
-    );
+  const ethers = await walletLibrary();
+  await inspectNetwork(provider, state, ethers);
   const accounts = await provider.request({ method: "eth_requestAccounts" });
-  if (!accounts.length) throw Error("Select a test account.");
-  const { getAddress } = await walletLibrary();
-  const address = getAddress(accounts[0]);
-  if (BigInt(await provider.request({ method: "eth_chainId" })) !== 1337n)
-    throw Error("Select local network 1337. See Network setup.");
+  if (!accounts?.length) throw Error("Select a test account.");
+  const address = ethers.getAddress(accounts[0]);
   if (
     state.issued &&
     !state.wallets.includes(address) &&
@@ -215,15 +229,22 @@ async function connectExternal() {
     throw Error(
       "Choose the original beneficiary or a registered reviewer account.",
     );
-  await injectedSigner(
-    { provider, address },
-    await walletLibrary(),
-    state,
-  ).check();
+
+  // Watch for a switch during the final asynchronous deployment lookup.
+  const candidate = { provider, address };
+  const changed = () => { candidate.detached = true; };
+  const events = ["accountsChanged", "chainChanged", "disconnect"];
+  try {
+    for (const event of events) provider.on?.(event, changed);
+    await injectedSigner(candidate, ethers, state).check();
+    if (candidate.detached || window.ethereum !== provider)
+      throw Error("Wallet changed. Reconnect before signing.");
+  } finally {
+    for (const event of events) provider.removeListener?.(event, changed);
+  }
   if (sessionWallet?.provider) detachExternal();
-  sessionWallet = { provider, address };
-  for (const event of ["accountsChanged", "chainChanged", "disconnect"])
-    provider.on?.(event, detachExternal);
+  sessionWallet = candidate;
+  for (const event of events) provider.on?.(event, detachExternal);
   render(state);
   notify("Campaign deployment matched. No approval signed.");
 }

@@ -920,3 +920,12 @@ body:not(.evidence) #reviewer-panel, .evidence #settlement {display:none}
   #case-steps strong {font-size:14px;margin-top:0}
   #reverts {width:100%}
 }
+
+#wallet-check {
+  border-left:3px solid currentColor;
+  background:#f5f8f8;
+  padding:10px 14px;
+  margin-top:12px;
+  overflow-wrap:anywhere;
+}
+#wallet-check.unmatched {background:#fff5f0}

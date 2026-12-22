@@ -108,7 +108,18 @@ try {
   assert.equal((await rpc("eth_accounts")).error.code, -32601);
   const verify = (report) => verifyReport(report, origin + "/rpc");
   assert.equal(state.persistent, resume);
+  const inspectNetwork = new Function(
+    readFileSync("ui/external.js", "utf8") + ";return inspectNetwork",
+  )();
+  const readOnlyProvider = {
+    isMetaMask: true,
+    async request({ method, params }) {
+      assert.ok(["eth_chainId", "eth_getTransactionReceipt"].includes(method));
+      return (await rpc(method, params)).result;
+    },
+  };
   const firstReport = state.report;
+  await inspectNetwork(readOnlyProvider, state, ethers);
   await verify(firstReport);
   assert.equal(
     (await rpc("eth_call", [{ to: state.contract, data: "0x12345678" }, "0x1"]))
@@ -459,6 +470,12 @@ let state;
   await post("New round");
   await checkReaders();
   assert.equal(state.externalHolder, false);
+  await inspectNetwork(readOnlyProvider, state, ethers);
+  await assert.rejects(
+    inspectNetwork(readOnlyProvider, { contract: firstReport.contract, report: firstReport }, ethers),
+    /exact RPC URL/,
+  );
+  console.log("PASS: wallet network check accepts current deployment and rejects previous campaign");
   console.log(
     "PASS: simulated MetaMask holder reconnect, wrong account, network switch, dispute and settlement",
   );

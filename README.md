@@ -109,7 +109,7 @@ All local modes use chain ID 1337. AidLock checks the wallet’s deployment rece
 ## Optional MetaMask reviewer
 
 1. With the local server running, open the dashboard in a browser with MetaMask. Use a dedicated test account. Open **Wallet options**, choose **Network setup** and add AidLock Local with RPC URL `http://127.0.0.1:4398/rpc`, chain ID 1337 and currency ETH. The endpoint allows selected reads only.
-2. Select that network, choose **Connect MetaMask** and **Register as reviewer** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
+2. Select that network and choose **Check network**. This reads the chain ID and campaign deployment receipt without requesting account access or a signature. If the deployment differs, check the exact RPC URL and port. Choose **Connect MetaMask** and **Register as reviewer** before issuing V07. Join with temporary wallets in two more tabs. Refresh the first tab and reconnect the same account to recover its reviewer seat while that round is running.
 3. Follow the claim and seal steps below. Check the NGO address, sealed receipt digest, 10 wei and contract in the approval prompt. A local relay pays test gas. Activity distinguishes the reviewer from the relay. Sign with a second reviewer. Protected vouchers also require the holder’s delivery confirmation.
 
 The tests use a simulated wallet provider with real signatures on local Ganache. Live extension testing is pending. Account changes require reconnection. Temporary mode loses the round on restart. Do not use real funds.

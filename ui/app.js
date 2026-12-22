@@ -757,7 +757,11 @@ document.onclick = (e) => {
       target.scrollIntoView({ block: "center" });
       return;
     }
-    if (b.id === "connect") return connectExternal();
+    if (b.id === "inspect-network") return showNetworkCheck();
+    if (b.id === "connect") {
+      if (stale) throw Error("Refresh the campaign before connecting.");
+      return connectExternal();
+    }
     if (b.id === "disconnect") return detachExternal();
     if (b.id === "network-help") {
       el("rpc-url").textContent = location.origin + "/rpc";

@@ -147,3 +147,74 @@ test("Same chain ID with a different deployment stops before the signature promp
   );
   assert.equal(prompts, 0);
 });
+
+function walletFixture(override = () => undefined) {
+  const calls = [];
+  const listeners = new Map();
+  const injected = {
+    isMetaMask: true,
+    on: (event, fn) => listeners.set(event, fn),
+    removeListener: (event, fn) => {
+      if (listeners.get(event) === fn) listeners.delete(event);
+    },
+    request(q) {
+      calls.push(q.method);
+      const answer = override(q, listeners, calls);
+      if (answer !== undefined) return answer;
+      if (q.method === "eth_requestAccounts") return [user.address];
+      return provider.request(q);
+    },
+  };
+  const round = { contract: user.address, report: { deployment }, wallets: [] };
+  const app = new Function(
+    "window", "walletLibrary", "state", "notify", "render",
+    readFileSync("ui/external.js", "utf8") + "\n" +
+      readFileSync("ui/wallet.js", "utf8") +
+      "\nreturn {inspectNetwork,connectExternal,active:()=>!!sessionWallet}",
+  )({ ethereum: injected }, async () => ethers, round, () => {}, () => {});
+  return { ...app, injected, round, calls, listeners };
+}
+
+test("Network diagnostics only read chain and campaign, even without an account", async () => {
+  const f = walletFixture();
+  await assert.rejects(f.inspectNetwork(null, f.round, ethers), /unavailable/);
+  await f.inspectNetwork(f.injected, f.round, ethers);
+  assert.deepEqual(f.calls, ["eth_chainId", "eth_getTransactionReceipt", "eth_chainId"]);
+  assert.equal(f.active(), false);
+});
+
+test("Wrong network, mid-check switch and unrelated campaign stop before account access", async () => {
+  for (const fault of ["network", "switch", "campaign"]) {
+    const f = walletFixture(({ method }, _, calls) => {
+      if (method === "eth_chainId" &&
+          (fault === "network" || (fault === "switch" && calls.length > 1)))
+        return "0x1";
+      if (fault === "campaign" && method === "eth_getTransactionReceipt") return null;
+    });
+    await assert.rejects(f.connectExternal(), /1337|exact RPC/);
+    assert.equal(f.calls.includes("eth_requestAccounts"), false);
+    assert.equal(f.active(), false);
+  }
+});
+
+test("Switch during final wallet lookup discards the connection and listeners", async () => {
+  for (const event of ["accountsChanged", "chainChanged", "disconnect"]) {
+    const f = walletFixture(({ method }, listeners) => {
+      if (method === "eth_getTransactionReceipt") listeners.get(event)?.();
+    });
+    await assert.rejects(f.connectExternal(), /disconnected|changed/);
+    assert.equal(f.active(), false);
+    assert.equal(f.listeners.size, 0);
+    assert.equal(f.calls.includes("eth_signTypedData_v4"), false);
+  }
+});
+
+test("A stalled wallet read releases the UI with retry guidance", async () => {
+  const read = new Function(
+    readFileSync("ui/external.js", "utf8") + ";return walletRead",
+  )();
+  await assert.rejects(
+    read({ request: () => new Promise(() => {}) }, { method: "eth_chainId" }, 10),
+    /timed out/,
+  );
+});
