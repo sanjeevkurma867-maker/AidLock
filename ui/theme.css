@@ -1110,3 +1110,18 @@ body:not(.activity) #filter-status {display:none}
   #page-controls button {padding:8px;font-size:13px;min-height:44px}
   #page-label {font-size:12px}
 }
+
+/* Keep actions and active navigation distinct across the four campaign views. */
+header .wrap nav a {font-weight:600;transition:color .15s,border-color .15s}
+header .wrap nav a[aria-current] {color:#00584e;border-color:#087b69}
+header .wrap nav a:not([aria-current]):hover {border-color:#99c9bf}
+section:not(.balance) {box-shadow:0 2px 5px #12333d05}
+.heading .buttons button {min-height:42px}
+#log details[open] {border-left:3px solid var(--blue);padding-inline:14px;background:#f6faf9}
+#log details[open] summary {color:#045a4e}
+#log summary:hover {color:var(--blue)}
+@media(max-width:540px) {
+  #log details[open] {padding-inline:8px}
+  .heading .buttons button {min-height:44px}
+  .heading {row-gap:14px}
+}

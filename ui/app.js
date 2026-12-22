@@ -141,6 +141,14 @@ function route() {
     : "overview";
   document.body.classList.remove("overview", "activity", "evidence", "verify");
   document.body.classList.add(view);
+  const title = {
+    overview: "Food kit distribution",
+    evidence: "Delivery evidence",
+    activity: "Campaign activity",
+    verify: "Verify settlement",
+  }[view];
+  el("main-title").textContent = title;
+  document.title = "AidLock · " + title;
   document
     .querySelectorAll("nav a")
     .forEach((a) =>

@@ -17,6 +17,7 @@ for (const [file, source] of [
     "Unexpected demo dependency: " + file);
 }
 
+const refresh = process.argv.includes("--refresh-ui");
 const pairs = [], timelines = [], pages = [];
 for (const [file, outcome] of [
   ["index.html", "confirmed"],
@@ -28,8 +29,9 @@ for (const [file, outcome] of [
   assert.equal(parts.length, 2, "Expected one recording in " + file);
   const [state, records] = JSON.parse(parts[1].split("</script>")[0]);
   assert.equal(state.outcome, outcome);
-  assert.ok(html === renderReplay(state, records), "Stale or modified page: " + file);
-  pages.push(html);
+  const rendered = renderReplay(state, records);
+  assert.ok(refresh || html === rendered, "Stale or modified page: " + file);
+  pages.push(rendered);
   const reader = recordedReader(state, records);
   const verify = createVerifier(ethers, artifact, makeReport, reader);
   const url = "/rpc";
@@ -85,7 +87,7 @@ assert.deepEqual(rowsAt(verified, 6).map(row => row.values[3]), ["90", "100"]);
 const comparison = renderComparison(pairs);
 if (process.argv.includes("--write-comparison"))
   writeFileSync(new URL("./web-demo/compare.html", import.meta.url), comparison);
-assert.ok(read("./web-demo/compare.html") === comparison, "Stale comparison page");
+assert.ok(refresh || read("./web-demo/compare.html") === comparison, "Stale comparison page");
 console.log("PASS: both recorded outcomes aligned across seven stages");
 
 // A local render consumes only verified checkpoints and public event references.
@@ -106,6 +108,14 @@ if (process.argv.includes("--pitch-data") || process.argv.includes("--match-pitc
       "These recordings differ from the local pitch inputs.");
     console.log("PASS: both campaigns match the saved pitch inputs");
   } else writeFileSync(source, JSON.stringify(scenes));
+}
+
+// Regenerate only the UI after both campaigns and any pitch references pass.
+if (refresh) {
+  const files = ["index.html", "unresolved.html", "compare.html"];
+  for (const [i, html] of [...pages, comparison].entries())
+    writeFileSync(new URL("./web-demo/" + files[i], import.meta.url), html);
+  console.log("PASS: refreshed dashboards from verified recordings");
 }
 
 if (process.argv.includes("--package")) {

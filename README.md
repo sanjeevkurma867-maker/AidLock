@@ -18,13 +18,13 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 
 The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. Live MetaMask validation, an approved public test network and the final submission video are pending.
 
-[Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/sanju/metamask-review/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
+[Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
 ## Quick start for judges
 
-Use Node 24 and npm. The current implementation is on the [review branch](https://github.com/sanjeevkurma867-maker/AidLock/tree/sanju/metamask-review). To start from a fresh checkout, run these commands in a terminal.
+Use Node 24 and npm. To start from a fresh checkout, run these commands in a terminal.
 
-    git clone --single-branch --branch sanju/metamask-review https://github.com/sanjeevkurma867-maker/AidLock.git
+    git clone https://github.com/sanjeevkurma867-maker/AidLock.git
     cd AidLock
     npm ci --ignore-scripts --no-audit --no-fund
     npm run demo:showcase
@@ -33,9 +33,15 @@ Open the local URL printed after the settlement check passes. The rehearsal runs
 
 For a terminal-only check, use `npm run judge:check` after installation. It starts an isolated campaign, checks its settlement against the local node and exits. The two rejected actions must leave 100 test wei held. The payment leaves 90 held and the refund leaves zero. An altered report must fail verification. A failing check exits with a nonzero status.
 
+## Inspect a payment
+
+Open **Verify** and select **Verify current report**. Choose the NGO payout to open its transaction, then select **Check balance changes**. In the confirmed example, the centre receives 10 test wei and the sponsor later recovers 90. In **Activity**, select **View all** to leave the linked receipt. Filter by **Reverted** to inspect the blocked duplicate claim and disputed withdrawal.
+
 ## Package the judge walkthrough
 
 After creating the recordings below, run `npm run package:demo` with Python 3 installed. This rechecks the saved campaigns before creating `judge-output/AidLock-Judge-Demo.zip`. To compare the recordings against the saved inputs from the pitch renderer as well, run `npm run package:demo -- --match-pitch`. That option checks the campaign inputs, not the video file. Avoid rebuilding the recordings between rendering and packaging because the transaction identifiers will change.
+
+After editing the dashboard, preserve existing recordings by running `npm run build` followed by `node check-demo.mjs --refresh-ui --match-pitch`. This regenerates the three HTML pages after checking both campaigns against the saved pitch data. Omit `--match-pitch` if you have no local pitch inputs. Run `npm run package:demo` again to refresh the ZIP.
 
 Extract the whole ZIP, keep its files together and open **START.html** in a browser. Choose **Compare outcomes** for the disputed withdrawal, then **Decision**, **Expiry** and **Settlement**. The three receipt links open the matching block in the matching campaign. Both JSON reports are included. Use **Verify → Open JSON** in the corresponding dashboard to compare the file with the embedded recording.
 
