@@ -307,11 +307,20 @@
       </dl>
       <form method="dialog"><button class="primary">Close</button></form>
     </dialog>
-    <dialog id="help">
-      <h2>Local test network</h2>
-      <p>In a browser with MetaMask, use a dedicated test account. Add a custom network named AidLock Local with chain ID 1337 and symbol ETH.</p>
-      <code id="rpc-url"></code>
-      <p>Use this exact RPC URL. Another local campaign may also use chain ID 1337. Connect before issuance and select your role. After refreshing, reconnect the same account. No deposit, secret phrase or real funds are needed.</p>
+    <dialog id="help" aria-labelledby="network-title">
+      <h2 id="network-title">Local test network</h2>
+      <p>Use a dedicated MetaMask test account. No real funds or recovery phrase are needed.</p>
+      <dl class="network-settings">
+        <dt>Network name</dt><dd>AidLock Local</dd>
+        <dt>Chain ID</dt><dd>1337</dd>
+        <dt>Currency symbol</dt><dd>ETH</dd>
+      </dl>
+      <label for="rpc-url">RPC URL for this campaign</label>
+      <input id="rpc-url" readonly spellcheck="false">
+      <button type="button" class="primary" id="copy-rpc">Copy RPC URL</button>
+      <span role="status" id="copy-status"></span>
+      <p>Other campaigns can use the same chain ID. Select this network in MetaMask, then choose <strong>Check network</strong> in AidLock before connecting.</p>
+      <p>Connect before voucher issuance. After refreshing, reconnect the same account.</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog id="confirm" aria-labelledby="question" aria-describedby="consequence">

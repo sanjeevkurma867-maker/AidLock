@@ -272,3 +272,19 @@ test("Campaign changes cancel wallet access before a prompt, during it or at fin
     assert.equal(f.listeners.size, 0);
   }
 });
+
+test("Network setup copies the displayed port or selects it for manual copying", async () => {
+  const copy = new Function(readFileSync("ui/external.js", "utf8") + ";return copyRpcUrl")();
+  const events = [], status = {};
+  const field = { value: "http://127.0.0.1:4491/rpc",
+    focus: () => events.push("focus"), select: () => events.push("select") };
+  await copy(field, status, { clipboard: { writeText: value => events.push(value) } });
+  assert.deepEqual(events, [field.value]);
+  assert.match(status.textContent, /copied/);
+  for (const browser of [{}, { clipboard: { writeText: async () => { throw Error("Denied"); } } }]) {
+    events.length = 0;
+    await copy(field, status, browser);
+    assert.deepEqual(events, ["focus", "select"]);
+    assert.match(status.textContent, /selected/);
+  }
+});

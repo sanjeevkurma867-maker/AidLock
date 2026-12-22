@@ -133,3 +133,14 @@ async function inspectNetwork(provider, round, ethers) {
   await checkDeployment(provider, round, ethers);
   await network();
 }
+
+async function copyRpcUrl(field, status, browser) {
+  try {
+    await browser.clipboard.writeText(field.value);
+    status.textContent = "RPC URL copied.";
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = "URL selected. Use your device’s Copy command.";
+  }
+}

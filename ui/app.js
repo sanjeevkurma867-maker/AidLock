@@ -750,6 +750,7 @@ el("file").onchange = (e) =>
       );
     await select(await f.arrayBuffer(), f.name);
   });
+el("copy-rpc").onclick = () => copyRpcUrl(el("rpc-url"), el("copy-status"), navigator);
 document.onclick = (e) => {
   if (e.target.closest("#skip")) {
     e.preventDefault();
@@ -840,7 +841,8 @@ document.onclick = (e) => {
     }
     if (b.id === "disconnect") return detachExternal();
     if (b.id === "network-help") {
-      el("rpc-url").textContent = location.origin + "/rpc";
+      el("rpc-url").value = location.origin + "/rpc";
+      el("copy-status").textContent = "";
       el("help").showModal();
       return;
     }
