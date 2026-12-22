@@ -17,6 +17,7 @@
     "demo:showcase": "npm run build && node server.mjs --showcase",
     "build:demo": "npm run build && node server.mjs --showcase --pack && node server.mjs --showcase --unresolved --pack && node check-demo.mjs --write-comparison",
     "check:demo": "npm run build && node check-demo.mjs",
+    "package:demo": "npm run build && node check-demo.mjs --package",
     "judge:check": "npm run build && node server.mjs --showcase --check"
   },
   "dependencies": {

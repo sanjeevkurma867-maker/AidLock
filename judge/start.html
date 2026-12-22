@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AidLock · Judge walkthrough</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#122f38;background:#f4f7f6}
+main,header div{width:min(1040px,92%);margin:auto}
+header{background:white;border-bottom:1px solid #d7e4e2}
+header div,.brand,.links,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header div,footer{justify-content:space-between;font-size:14px;color:#49636a;padding:16px 0}
+.brand{font-size:23px;font-weight:750;color:#122f38;letter-spacing:-1px}
+section{background:#102f39;color:white;border-radius:20px;padding:clamp(22px,4vw,44px);margin:30px 0}
+small{font-size:12px;font-weight:700;letter-spacing:1.6px;color:#83e3c6}
+h1{font-size:clamp(30px,4.2vw,52px);letter-spacing:-.04em;line-height:1.09;margin:14px 0}
+p{margin:8px 0;color:#47616a}
+section p{color:#daebea;max-width:660px;font-size:17px}
+a{color:#056659;text-underline-offset:4px;font-weight:600}
+a:focus-visible{outline:3px solid #ea9931;outline-offset:4px}
+.links{margin-top:24px;gap:22px}
+.links a{color:white}
+.links a:first-child{background:#9ae9ce;color:#102f39;text-decoration:none;border-radius:9px;padding:12px 18px}
+.links a:hover{color:#b4ffe6}
+.links a:first-child:hover{background:#ceffed;color:#102f39}
+h2{font-size:23px;letter-spacing:-.03em}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article{border:1px solid #d7e4e2;background:white;padding:20px;border-radius:14px;display:flex;flex-direction:column}
+h3{margin:0;font-size:18px}
+article p{flex:1;font-size:15px;margin-bottom:18px}
+article a{font-size:15px}
+footer{border-top:1px solid #d7e4e2;margin-top:24px}
+footer div{display:flex;gap:16px;flex-wrap:wrap}
+aside{font-size:13px;color:#49636a;margin-bottom:26px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}header div{gap:5px}section{margin:16px 0}.links{gap:15px}}
+</style>
+<header><div><span class="brand"><svg width="29" height="32" viewBox="0 0 32 36" aria-hidden="true"><path fill="#086b63" d="M16 0 31 6V20L16 36 1 20V6Z"/><path fill="white" d="M6 19 16 8l10 11-4 4-6-7-6 7Z"/></svg>AidLock</span>Recorded local campaigns · Test wei</div></header>
+<main>
+<section>
+<small>FLOOD RELIEF &nbsp; / &nbsp; VOUCHER V07</small>
+<h1>Two approvals. Should we pay?</h1>
+<p>A family says its food kit never arrived. Follow the same 100 test wei in two campaigns and see how the recipient’s decision changes the payout.</p>
+<div class="links"><a href="compare.html#step-4">Compare outcomes →</a><a href="index.html#overview">Explore the dashboard</a></div>
+</section>
+<h2>Check the evidence</h2>
+<div class="grid">
+<article><h3>01 &nbsp; Duplicate claim</h3><p>Both centres had consent. See why the second claim left the reserve at 10.</p><a href="index.html?block={{duplicate}}#verify">Inspect block {{duplicate}} →</a></article>
+<article><h3>02 &nbsp; Disputed payment</h3><p>Two reviewers approved. The attempted withdrawal still failed. Check the receipt, then follow the next payment.</p><a href="index.html?block={{dispute}}#verify">Inspect block {{dispute}} →</a></article>
+<article><h3>03 &nbsp; Full refund</h3><p>After the deadline, 10 became refundable. Choose Next to see the separate transfer to the sponsor.</p><a href="unresolved.html?block={{release}}#verify">Inspect block {{release}} →</a></article>
+</div>
+<footer><strong>Settlement reports · JSON</strong><div><a download href="confirmed.json">Confirmed delivery ↓</a><a download href="unresolved.json">Unresolved dispute ↓</a></div></footer>
+<aside>Open each report in the matching dashboard under Verify → Open JSON. Try “Test an altered payout” to see how a one-unit change is detected. This offline replay checks internal consistency. It cannot authenticate the recording, identify the people behind wallets or prove physical delivery.</aside>
+</main>
+</html>

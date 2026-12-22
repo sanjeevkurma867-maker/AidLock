@@ -17,7 +17,7 @@ for (const [file, source] of [
     "Unexpected demo dependency: " + file);
 }
 
-const pairs = [], timelines = [];
+const pairs = [], timelines = [], pages = [];
 for (const [file, outcome] of [
   ["index.html", "confirmed"],
   ["unresolved.html", "unresolved"],
@@ -29,6 +29,7 @@ for (const [file, outcome] of [
   const [state, records] = JSON.parse(parts[1].split("</script>")[0]);
   assert.equal(state.outcome, outcome);
   assert.ok(html === renderReplay(state, records), "Stale or modified page: " + file);
+  pages.push(html);
   const reader = recordedReader(state, records);
   const verify = createVerifier(ethers, artifact, makeReport, reader);
   const url = "/rpc";
@@ -88,7 +89,7 @@ assert.ok(read("./web-demo/compare.html") === comparison, "Stale comparison page
 console.log("PASS: both recorded outcomes aligned across seven stages");
 
 // A local render consumes only verified checkpoints and public event references.
-if (process.argv.includes("--pitch-data")) {
+if (process.argv.includes("--pitch-data") || process.argv.includes("--match-pitch")) {
   const { mkdirSync } = await import("node:fs");
   const out = new URL("./pitch-output/", import.meta.url);
   mkdirSync(out, { recursive: true });
@@ -99,5 +100,15 @@ if (process.argv.includes("--pitch-data")) {
     receipt: state.audit.history.find(e => e.event === "Sealed").fields.receipt,
     transfers: state.report.transfers,
   }));
-  writeFileSync(new URL("runs.json", out), JSON.stringify(scenes));
+  const source = new URL("runs.json", out);
+  if (process.argv.includes("--match-pitch")) {
+    assert.deepEqual(JSON.parse(readFileSync(source, "utf8")), scenes,
+      "These recordings differ from the local pitch inputs.");
+    console.log("PASS: both campaigns match the saved pitch inputs");
+  } else writeFileSync(source, JSON.stringify(scenes));
+}
+
+if (process.argv.includes("--package")) {
+  const { bundle } = await import("./judge/package.mjs");
+  bundle(pairs, timelines, [...pages, comparison]);
 }

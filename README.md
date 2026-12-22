@@ -33,6 +33,14 @@ Open the local URL printed after the settlement check passes. The rehearsal runs
 
 For a terminal-only check, use `npm run judge:check` after installation. It starts an isolated campaign, checks its settlement against the local node and exits. The two rejected actions must leave 100 test wei held. The payment leaves 90 held and the refund leaves zero. An altered report must fail verification. A failing check exits with a nonzero status.
 
+## Package the judge walkthrough
+
+After creating the recordings below, run `npm run package:demo` with Python 3 installed. This rechecks the saved campaigns before creating `judge-output/AidLock-Judge-Demo.zip`. To compare the recordings against the saved inputs from the pitch renderer as well, run `npm run package:demo -- --match-pitch`. That option checks the campaign inputs, not the video file. Avoid rebuilding the recordings between rendering and packaging because the transaction identifiers will change.
+
+Extract the whole ZIP, keep its files together and open **START.html** in a browser. Choose **Compare outcomes** for the disputed withdrawal, then **Decision**, **Expiry** and **Settlement**. The three receipt links open the matching block in the matching campaign. Both JSON reports are included. Use **Verify → Open JSON** in the corresponding dashboard to compare the file with the embedded recording.
+
+If the browser restricts local scripts, run `python3 -m http.server 4420 --bind 127.0.0.1` inside the extracted folder and open [START.html](http://127.0.0.1:4420/START.html). No wallet or blockchain service is needed for this read-only walkthrough.
+
 ## Compare two recorded outcomes
 
 After installing dependencies, run the following commands. Python 3 is only used to serve the generated files locally.
