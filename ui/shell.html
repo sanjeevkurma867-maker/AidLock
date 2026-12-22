@@ -56,8 +56,9 @@
           <h1 id="main-title" tabindex="-1">Food kit distribution</h1>
         </div>
         <div class="buttons">
-          <button id="reset">New round</button
-          ><button id="export" class="dark" aria-label="Export audit" title="Export audit">
+          <button id="reset">New round</button>
+          <button id="trace" class="primary" aria-haspopup="dialog" hidden>Trace funds</button>
+          <button id="export" class="dark" aria-label="Export audit" title="Export audit">
             <svg class="ico" aria-hidden="true"><use href="#download" /></svg><span>Export audit</span>
           </button>
         </div>
@@ -286,6 +287,14 @@
         ><span id="sync"></span>
       </footer>
     </main>
+    <dialog id="trace-dialog" aria-labelledby="trace-title" aria-describedby="trace-status">
+      <div class="flex">
+        <h2 id="trace-title">Where the funds went</h2>
+        <form method="dialog"><button autofocus>Close</button></form>
+      </div>
+      <p role="status" id="trace-status"></p>
+      <div id="trace-list"></div>
+    </dialog>
     <dialog id="fund-guide" aria-labelledby="fund-title">
       <h2 id="fund-title">Where the funds are</h2>
       <p>Test wei are practice units on this local blockchain. They have no cash value.</p>

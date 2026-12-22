@@ -146,7 +146,9 @@ function rehearsalSteps(s) {
     const { block } = matches[occurrence ?? 0];
     if (!Number.isSafeInteger(block) || block <= previous || block > s.audit.block)
       return [];
-    steps.push({ block, ok, title, description });
+    const event = !ok ? null : action === "Refund" ? "Refunded" :
+      action === "Release A" ? "ReserveReleased" : "Paid";
+    steps.push({ block, ok, title, description, event });
     previous = block;
   }
   return steps;

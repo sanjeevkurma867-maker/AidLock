@@ -209,6 +209,7 @@ function renderRehearsal(s) {
   const steps = rehearsalSteps(s);
   el("case-heading").textContent = s.outcome === "unresolved"
     ? "No confirmation, no payout" : "One kit, one payout";
+  el("trace").hidden = !steps.length;
   el("rehearsal").hidden = !steps.length;
   const pair = el("summary-pair");
   const voucher = el("voucher");
@@ -739,6 +740,7 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b || b.closest("dialog")) return;
   run(async () => {
+    if (b.id === "trace") return openTrace();
     if (b.dataset.rebuild) {
       if (view !== "verify") {
         history.pushState(null, "", "#verify");

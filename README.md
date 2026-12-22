@@ -68,6 +68,8 @@ Open http://127.0.0.1:4398 in your browser. No keys, faucet or wallet needed. If
 
 Run `npm run demo:showcase` and open the printed URL (normally [the read-only rehearsal](http://127.0.0.1:4400/)). No extension or account setup is required. Startup deploys a fresh local contract and runs the transactions with generated test wallets. Each restart creates a different history. Keep the process running while verifying exports.
 
+Choose **Trace funds** to reconstruct the campaign from funding to settlement. The bars show the same deposit at successive blocks. Select a row to inspect the receipt and balances. In the unresolved example, compare the first refund, reserve release and final refund. The recorded version performs these checks against its embedded data.
+
 On **Overview**, choose **Duplicate blocked** under **One kit, one payout**. Follow **Next** through the disputed withdrawal, the successful payment and the refund. Each checkpoint reads the block and its parent from the local node. Compare the balance changes with the final totals, then use **Verify current report** to check the full settlement.
 
 1. Start with the 100 test wei deposit. The final balance shows 10 paid, 90 refunded and zero held. Open **Fund allocation** for definitions. Use **View evidence** on the voucher to compare the original receipt with an altered sample.

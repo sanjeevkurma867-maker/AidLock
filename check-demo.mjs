@@ -45,6 +45,20 @@ for (const [file, outcome] of [
   const historicalReference = new Function("fetch",
     read("./ui/history.js") + "\nreturn historicalReference",
   )(reader);
+  const traceFunds = new Function("fetch",
+    ["history", "progress", "trace"].map(name => read("./ui/" + name + ".js")).join("\n") +
+      "\nreturn traceFunds",
+  )(reader);
+  const trace = await traceFunds(state, verify, url);
+  const reserved = ["90", "10", "0", "0"];
+  assert.deepEqual(trace.map(p => p.values), [
+    ["100", "0", "0", "0"], reserved, reserved, reserved,
+    ...(paid ? [["90", "0", "10", "0"]] : [["0", "10", "0", "90"], ["10", "0", "0", "90"]]),
+    expected.map(String),
+  ]);
+  const missing = { ...state, log: state.log.filter(row => row.action !== "Claim at A") };
+  await assert.rejects(traceFunds(missing, verify, url), /Missing campaign/);
+  console.log("PASS: verified " + trace.length + " fund checkpoints · " + outcome);
   const heights = new Set();
   for (const row of state.log) {
     const refs = await historicalReference(state, row.block, url);

@@ -35,3 +35,13 @@ test("An unresolved case requires two distinct refunds bracketing reserve releas
   s.log.shift();
   assert.deepEqual(steps(s), []);
 });
+
+test("dashboard template supplies all static controls used by the browser", () => {
+  const shell = readFileSync("ui/shell.html", "utf8");
+  const ids = [...shell.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+  for (const file of ["trace", "app", "verify"]) {
+    const js = readFileSync("ui/" + file + ".js", "utf8");
+    for (const [, id] of js.matchAll(/\bel\("([^"]+)"\)/g))
+      assert.equal(ids.filter(key => key === id).length, 1, file + " expects #" + id);
+  }
+});

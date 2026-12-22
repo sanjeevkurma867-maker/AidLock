@@ -32,6 +32,6 @@ writeFileSync(
         "\n" +
         read("reviewer.js") +
         "\n" +
-        read("app.js"),
+        read("trace.js") + "\n" + read("app.js"),
     ),
 );
