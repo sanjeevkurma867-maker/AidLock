@@ -4,7 +4,7 @@
 
 **Two reviewers approved the claim. The family says the food kit never arrived. Should the centre get paid?**
 
-Switch between delivery confirmed and dispute unresolved in the demo. Open the linked block to check how the same 100 test wei produced different payouts. **Run a campaign** deploys a new contract in a private browser EVM. Select **Deploy & claim**, then **Test both safeguards**. Expand either reverted transaction to check its hash, gas and post-block balances. Choose a delivery outcome, save the receipt list as JSON and repeat with the other outcome. The JSON is a run log, separate from the recorded settlement reports.
+Switch between delivery confirmed and dispute unresolved in the demo. Open the linked block to check how the same 100 test wei produced different payouts. **Run a campaign** deploys a new contract in a private browser EVM. Select **Deploy & claim**, then **Test both safeguards**. Select **Blocked (2)** to compare the duplicate claim and disputed withdrawal. Each receipt shows the reason, transaction hash, gas and balances. Select **All** to return to the full history. Choose a delivery outcome, save the receipt list as JSON and repeat with the other outcome. The JSON is a run log, separate from the recorded settlement reports.
 
 The browser downloads Ganache on demand (about 8 MB). It uses generated test accounts in one tab and advances the local clock for settlement. Reloading discards the run. No extension, deposit or public network is involved. The dashboard and comparison pages replay two separate recorded campaigns. For a persistent local node and optional wallet flows, use the setup below.
 

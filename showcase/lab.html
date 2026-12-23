@@ -24,6 +24,18 @@ summary:after{content:"+"}
 details[open] summary:after{content:"−"}
 .blocked span{color:#9a440f}
 code{display:block;font-size:13px;overflow-wrap:anywhere;margin:3px 0 12px}
+.steps{display:flex;gap:8px;margin:22px 0 -8px;padding:0;list-style:none}
+.steps li{flex:1;font-size:14px;font-weight:650;border-top:4px solid var(--line);padding-top:6px;color:var(--muted)}
+.steps .done{border-color:var(--green);color:var(--green)}
+.steps [aria-current]{border-color:#d08a20;color:var(--ink)}
+.filters{display:inline-flex;border:1px solid var(--line);background:white;border-radius:12px;padding:4px;margin:12px 0 0}
+.filters button{border:0;min-height:44px;font-size:14px}
+.filters [aria-pressed=true]{background:var(--ink);color:white}
+.filters button:disabled{cursor:default}
+#receipts .row{flex-wrap:wrap;gap:6px}
+#receipts h2{margin:0}
+#logs .blocked{border-left:3px solid #b05b23;padding-left:12px}
+#logs details[open]{padding-bottom:10px}
 #logs{margin-top:12px}
 #info{font-size:14px}
 #alert{color:#983d10}
@@ -33,7 +45,8 @@ code{display:block;font-size:13px;overflow-wrap:anywhere;margin:3px 0 12px}
 <main>
 <small>Browser EVM · Test wei only</small>
 <h1>Run a relief campaign</h1>
-<p>A fresh Solidity contract runs in this tab. All roles use temporary test accounts. No wallet or real funds are needed. Reloading clears this run.</p>
+<p>Two relief centres share one voucher register. A Solidity contract checks each claim before it releases funds. This tab uses temporary accounts and test funds. Reload to reset.</p>
+<ol class="steps" aria-label="Campaign progress"><li aria-current="step">1 · Claim</li><li>2 · Test</li><li>3 · Settle</li></ol>
 <section class="panel">
 <div class="stats"><div>Available<b>—</b></div><div>Reserved<b>—</b></div><div>Centre paid<b>—</b></div><div>Refunded<b>—</b></div></div>
 <div class="decision">
@@ -42,14 +55,41 @@ code{display:block;font-size:13px;overflow-wrap:anywhere;margin:3px 0 12px}
 <p id="alert" role="alert"></p>
 <div class="actions" id="actions"><button class="primary" id="start">Deploy &amp; claim →</button><a href="demo/compare.html">Watch a recorded run</a></div>
 </div></section>
-<div class="row"><h2>Transaction receipts</h2><button id="save" hidden>Save JSON</button></div>
+<section id="receipts" hidden><div class="row"><h2>Transaction receipts</h2><button id="save" hidden>Save JSON</button></div>
 <p id="info">Each receipt includes a transaction hash and gas used. The app checks that all 100 test wei are accounted for after every transaction.</p>
-<div id="logs"></div>
+<div class="filters" role="group" aria-label="Filter receipts">
+<button id="all" aria-pressed="true" aria-controls="logs">All</button>
+<button id="blocked" aria-pressed="false" aria-controls="logs" disabled>Blocked (0)</button>
+</div>
+<div id="logs"></div></section>
 </main>
 <script src="demo/ethers.js"></script>
 <script src="lab.js"></script>
 <script>
 const el=id=>document.getElementById(id), log=[];
+function progress(step){
+  document.querySelectorAll('.steps li').forEach((item,i)=>{
+    item.classList.toggle('done',i<step);
+    if(i===step)item.setAttribute('aria-current','step');
+    else item.removeAttribute('aria-current');
+  });
+}
+function filterReceipts(blocked){
+  el('all').setAttribute('aria-pressed',String(!blocked));
+  el('blocked').setAttribute('aria-pressed',String(blocked));
+  for(const d of el('logs').children){
+    if(blocked){
+      d.dataset.previous=String(d.open);
+      d.hidden=!d.classList.contains('blocked');
+      d.open=!d.hidden;
+    }else{
+      d.hidden=false;
+      d.open=d.dataset.previous==='true';
+    }
+  }
+}
+el('all').onclick=()=>{if(el('all').getAttribute('aria-pressed')==='false')filterReceipts(false)};
+el('blocked').onclick=()=>{if(el('blocked').getAttribute('aria-pressed')==='false')filterReceipts(true)};
 function update(row){
   log.push(row);
   document.querySelectorAll('.stats b').forEach((b,i)=>b.textContent=row.values[i]);
@@ -69,6 +109,15 @@ function update(row){
   d.append(balance);
   for(const [name,value] of [['Transaction',row.hash],['Contract',row.contract],['Gas used',row.gas]]){
     const code=document.createElement('code');code.textContent=value;d.append(name,code);
+  }
+  const count=log.filter(r=>r.blocked).length;
+  el('receipts').hidden=false;
+  el('all').textContent='All ('+log.length+')';
+  el('blocked').textContent='Blocked ('+count+')';
+  el('blocked').disabled=!count;
+  if(el('blocked').getAttribute('aria-pressed')==='true'){
+    d.hidden=!row.blocked;
+    d.open=row.blocked;
   }
   el('logs').prepend(d);
   el('save').hidden=false;
@@ -101,8 +150,10 @@ el('start').onclick=()=>execute(async()=>{
     script.onerror=()=>reject(Error('Could not load the blockchain engine.'));document.head.append(script);
   });
   const run=await campaign(Ganache,ethers,__ARTIFACT__,update);
+  progress(1);
   const finish=confirmed=>async()=>{
     await run.finish(confirmed);
+    progress(3);
     stage(confirmed?'One kit paid. 90 refunded.':'No payout. All 100 refunded.',
       confirmed?'The family signed for delivery. The centre withdrew 10 and the sponsor recovered 90.':'The test clock advanced through both deadlines. The sponsor recovered 90 unused units and then the disputed 10.',
       ['Run again',()=>location.reload()],['Compare both outcomes',()=>location.assign('demo/compare.html#step-7')]);
@@ -110,6 +161,7 @@ el('start').onclick=()=>execute(async()=>{
   stage('10 reserved. Nothing paid yet.','Try a duplicate claim at B. Then two reviewers will approve A’s receipt, the family will dispute delivery and A will try to withdraw.',
     ['Test both safeguards →',async()=>{
       await run.challenge();
+      progress(2);
       stage('Both attempts were blocked.','The contract rejected the second claim and the disputed withdrawal. Choose the family’s response. The test clock will advance to settlement.',
         ['Confirm delivery',finish(true)],['Leave dispute unresolved',finish(false)]);
     }]);
