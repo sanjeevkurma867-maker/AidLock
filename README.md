@@ -26,7 +26,18 @@ A local Solidity prototype for two NGOs sharing a food voucher programme. A vouc
 | Failed payment recovery | [Settlement tests](settlement.test.mjs) |
 | Team workflow | [Solo rehearsal](TEAM.md) and [automated verification](.github/workflows/verify.yml) |
 
-The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. The narrated pitch uses recorded local transactions and a synthetic voice. Live MetaMask validation and public testnet deployment remain unverified.
+The current build uses local test accounts. The main dashboard supports temporary wallets and MetaMask-compatible signing for beneficiaries and reviewers. The narrated pitch uses recorded local transactions and a synthetic voice. Live MetaMask validation remains unverified.
+
+## Public deployment on Ethereum Sepolia
+
+[Contract](https://sepolia.etherscan.io/address/0xF654f5d9288fbd3962C9999Ce2DCf7772DAB45EA) · [Creation transaction](https://sepolia.etherscan.io/tx/0xa445b12520e428721e298a7da422a5dd64cf4ab4fd12d3ee6e2384ef688cb76f) · [Deployment check](sepolia-proof.json)
+
+The sponsor deposited 100 test wei in block 12,394,346. The deployment check matched the compiled runtime, constructor, roles and initial escrow. This deployment uses seven project-controlled test accounts. The browser demo and pitch show separate local runs. The deployment check covers funding only.
+
+To repeat the check, set AIDLOCK_RPC to a Sepolia endpoint with historical access and run
+
+    node network.mjs check-deployment sepolia-campaign.json 0xa445b12520e428721e298a7da422a5dd64cf4ab4fd12d3ee6e2384ef688cb76f
+
 
 [Commit history](https://github.com/sanjeevkurma867-maker/AidLock/commits/main/) · [Build and test results](https://github.com/sanjeevkurma867-maker/AidLock/actions)
 
@@ -244,7 +255,7 @@ The replay checks the deployment against the compiled contract, reads events in 
 
 ## Test a different EVM network locally
 
-Run `node --test network.test.mjs`. An isolated node with chain ID 31337 estimates the deployment, mines it, processes signed consent and two reviewer approvals, blocks premature withdrawal, then checks delivery, payout, refund and historical reports. The dashboard stays on local chain 1337. No public testnet is configured.
+Run `node --test network.test.mjs`. An isolated node with chain ID 31337 estimates the deployment, mines it, processes signed consent and two reviewer approvals, blocks premature withdrawal, then checks delivery, payout, refund and historical reports. The dashboard stays on local chain 1337. The separate Sepolia deployment is linked above.
 
 For an unsigned preview, prepare a JSON object with these fields.
 

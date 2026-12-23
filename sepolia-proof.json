@@ -1,0 +1,46 @@
+{
+  "schema": "aidlock/deployment-v1",
+  "reference": {
+    "chainId": "11155111",
+    "contract": "0xF654f5d9288fbd3962C9999Ce2DCf7772DAB45EA",
+    "deployment": "0xa445b12520e428721e298a7da422a5dd64cf4ab4fd12d3ee6e2384ef688cb76f",
+    "block": 12394346,
+    "blockHash": "0xaa60f01ee60ab489e0df50b51cb32cd12469bb8a9b6d771a57ec7f8919ddd071"
+  },
+  "creationHash": "0xf054aabf9c608755b628a99fce0ddd6ee003e7b1a2a356acf02d6c19005a0f74",
+  "runtimeHash": "0x263c9cc16a0e6a7c193fd81d584fe83844da80bbabfcf6f5b62dd183ccc67faf",
+  "priceWei": "10",
+  "kits": "10",
+  "deadline": 1800595896,
+  "gasUsed": "13638450",
+  "executionFeeWei": "1717877490502950",
+  "report": {
+    "schema": "aidlock/settlement-v1",
+    "chainId": "11155111",
+    "contract": "0xF654f5d9288fbd3962C9999Ce2DCf7772DAB45EA",
+    "deployment": "0xa445b12520e428721e298a7da422a5dd64cf4ab4fd12d3ee6e2384ef688cb76f",
+    "block": 12394346,
+    "blockHash": "0xaa60f01ee60ab489e0df50b51cb32cd12469bb8a9b6d771a57ec7f8919ddd071",
+    "depositWei": "100",
+    "heldWei": "100",
+    "balancesWei": {
+      "available": "100",
+      "reserved": "0",
+      "paid": "0",
+      "refunded": "0"
+    },
+    "counts": {
+      "Issued": 0,
+      "Redeemed": 0,
+      "DeliveryRequired": 0,
+      "DeliveryDisputed": 0,
+      "DeliveryConfirmed": 0,
+      "Sealed": 0,
+      "Approved": 0,
+      "Paid": 0,
+      "ReserveReleased": 0,
+      "Refunded": 0
+    },
+    "transfers": []
+  }
+}
