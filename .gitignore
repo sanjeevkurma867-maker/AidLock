@@ -1,0 +1,12 @@
+node_modules/
+contracts/out/
+contracts/cache/
+cache/
+broadcast/
+web/dist/
+deployments/local.json
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

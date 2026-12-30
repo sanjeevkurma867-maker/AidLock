@@ -1,0 +1,51 @@
+{
+  "name": "baton",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Responsibility for a parcel passes only when the next person signs for it. The contract holds the money and decides who pays.",
+  "license": "MIT",
+  "devDependencies": {
+    "@foundry-rs/anvil": "^1.7.1",
+    "@foundry-rs/cast": "^1.7.1",
+    "@foundry-rs/forge": "^1.7.1",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "forge-std": "github:foundry-rs/forge-std#v1.11.0",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@hono/node-server": "^2.2.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "1.9.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "hono": "^4.13.28",
+    "qr": "^0.7.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.16",
+    "vite": "^8.4.6"
+  },
+  "scripts": {
+    "demo": "npm run contracts && npm run build && npm run local",
+    "local": "node scripts/local.ts",
+    "contracts": "forge build && node scripts/abi.ts",
+    "build": "vite build",
+    "start": "node server/index.ts",
+    "keys": "node scripts/keys.ts",
+    "deploy": "npm run contracts && node scripts/deploy.ts",
+    "verify": "node scripts/verify.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "npm run typecheck && npm run test:contracts && npm run test:app",
+    "test:contracts": "forge test",
+    "test:app": "node --test test/*.test.ts",
+    "test:mutants": "node test/mutants.ts",
+    "gas": "node scripts/gas.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

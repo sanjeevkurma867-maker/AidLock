@@ -1,0 +1,26 @@
+[profile.default]
+src = "contracts/src"
+test = "contracts/test"
+out = "contracts/out"
+cache_path = "contracts/cache"
+libs = ["node_modules"]
+solc = "0.8.30"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 400
+via_ir = true
+dynamic_test_linking = true
+gas_limit = "18446744073709551615"
+remappings = ["@openzeppelin/=node_modules/@openzeppelin/", "forge-std/=node_modules/forge-std/src/"]
+
+[fuzz]
+runs = 1000
+
+[invariant]
+runs = 60
+depth = 60
+fail_on_revert = false
+
+[lint]
+# Every narrowing cast is on a value already bounded by a uint96 price or a uint40 clock.
+exclude_lints = ["unsafe-typecast", "block-timestamp"]

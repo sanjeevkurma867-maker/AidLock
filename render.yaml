@@ -1,0 +1,18 @@
+# One small server: it serves the web app, pays gas and passes messages between phones.
+# On Render choose New, then Blueprint, and pick this repository. It asks for RELAYER_KEY.
+services:
+  - type: web
+    name: baton
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NETWORK
+        value: base-sepolia
+      - key: RELAYER_KEY
+        sync: false
