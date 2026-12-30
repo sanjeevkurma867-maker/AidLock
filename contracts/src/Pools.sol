@@ -200,13 +200,13 @@ contract Pool is ERC20, EIP712, Nonces, ReentrancyGuardTransient, IERC1271 {
             if (here != 0) baton.depositBond(here);
         } else {
             Baton.Account memory a = baton.account(address(this));
-            if (a.bond != a.locked) baton.withdrawBond(a.bond - a.locked);
+            if (a.bond != a.locked) baton.withdrawBond(address(this), a.bond - a.locked, "");
         }
     }
 
     function _payOut(address to, uint256 amount) private {
         uint256 here = token.balanceOf(address(this));
-        if (here < amount) baton.withdrawBond(amount - here);
+        if (here < amount) baton.withdrawBond(address(this), amount - here, "");
         token.safeTransfer(to, amount);
     }
 
@@ -220,17 +220,19 @@ contract Pool is ERC20, EIP712, Nonces, ReentrancyGuardTransient, IERC1271 {
 }
 
 /// @title Pools
-/// @notice Anyone can start a pool for a carrier. Its address follows from who it is for and the rent.
+/// @notice Anyone can start a pool for a carrier. There is one for each carrier and rent.
 contract Pools {
     Baton public immutable baton;
     uint256 public immutable notice;
 
     /// @notice Whether a pool was made here, so nobody can be tricked into backing a trap.
     mapping(address pool => bool) public isPool;
+    mapping(address carrier => mapping(uint256 rate => Pool)) public poolOf;
 
     event Started(address indexed pool, address indexed carrier, uint256 rate);
 
     error RateTooHigh();
+    error AlreadyStarted();
 
     constructor(Baton baton_, uint256 notice_) {
         (baton, notice) = (baton_, notice_);
@@ -238,7 +240,8 @@ contract Pools {
 
     function start(address carrier, uint256 rate) external returns (Pool pool) {
         if (rate > 10_000) revert RateTooHigh();
-        pool = new Pool{salt: 0}(baton, carrier, rate, notice);
+        if (address(poolOf[carrier][rate]) != address(0)) revert AlreadyStarted();
+        pool = poolOf[carrier][rate] = new Pool(baton, carrier, rate, notice);
         isPool[address(pool)] = true;
         emit Started(address(pool), carrier, rate);
     }

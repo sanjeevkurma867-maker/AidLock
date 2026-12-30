@@ -285,7 +285,7 @@ contract FlowTest is Base {
         Signed memory good = _byScanner(key);
         vm.stopPrank();
         vm.prank(carriers[0].addr);
-        baton.revokeDevice(scanner);
+        baton.revokeDevice(scanner, "");
         _skip(60);
         Signed memory late = _byScanner(key);
 

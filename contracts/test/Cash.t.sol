@@ -229,10 +229,7 @@ contract CashTest is Base {
     /// gives back is what fills the bond again.
     function test_the_cash_given_back_covers_the_way_home() public {
         Terms memory t = _cashTerms(1);
-        vm.stopPrank();
-        vm.startPrank(carriers[0].addr);
-        baton.withdrawBond(BOND - PRICE);
-        vm.stopPrank();
+        _withdraw(carriers[0], BOND - PRICE);
         _order(t);
         baton.confirmDelivery(t, _door(0, PRICE, 0));
         assertEq(_bondOf(carriers[0].addr), 0);

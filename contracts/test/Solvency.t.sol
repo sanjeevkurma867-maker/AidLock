@@ -176,8 +176,7 @@ contract World is Base {
             if (_bondOf(w.addr) < 3 * BOND) _bond(w, bound(amount, 1, BOND));
             return;
         }
-        vm.prank(w.addr);
-        try baton.withdrawBond(bound(amount, 1, BOND)) { did["withdraw"]++; } catch {}
+        try this.withdrawAs(w, bound(amount, 1, BOND)) { did["withdraw"]++; } catch {}
     }
 
     /// Money is locked for exactly the parcels on the road, and there is always enough of it.

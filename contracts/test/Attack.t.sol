@@ -302,11 +302,9 @@ contract AttackTest is Base {
 
     function test_a_carrier_cannot_run_off_with_the_bond() public {
         Terms memory t = _stuckAtCourier();
-        vm.stopPrank();
-        vm.startPrank(carriers[1].addr);
-        baton.withdrawBond(BOND - PRICE);
+        _withdraw(carriers[1], BOND - PRICE);
         vm.expectRevert(abi.encodeWithSelector(Baton.BondTooLow.selector, carriers[1].addr));
-        baton.withdrawBond(1);
+        this.withdrawAs(carriers[1], 1);
         _skip(12 hours + 1);
         baton.expire(t);
         assertEq(_has(seller), PRICE);
@@ -343,9 +341,7 @@ contract AttackTest is Base {
         _open(t);
         baton.confirmDelivery(t, _hand(seller, buyer));
         // The warehouse sides with the seller and takes its money out to stop the return.
-        vm.stopPrank();
-        vm.prank(carriers[0].addr);
-        baton.withdrawBond(BOND);
+        _withdraw(carriers[0], BOND);
         baton.collectReturn(t, _collect(carriers[1]));
         assertEq(_has(buyer), PRICE + FEE, "refunded all the same");
         assertEq(_lockedOf(carriers[1].addr), PRICE);
@@ -364,9 +360,7 @@ contract AttackTest is Base {
         Terms memory t = _terms(1);
         _open(t);
         baton.confirmDelivery(t, _hand(seller, buyer));
-        vm.stopPrank();
-        vm.prank(carriers[0].addr);
-        baton.withdrawBond(BOND);
+        _withdraw(carriers[0], BOND);
         Signed memory x = _collect(carriers[0]);
         vm.expectRevert(abi.encodeWithSelector(Baton.BondTooLow.selector, carriers[0].addr));
         baton.collectReturn(t, x);
@@ -378,16 +372,12 @@ contract AttackTest is Base {
         baton.confirmDelivery(t, _hand(seller, buyer));
         uint256 before = _has(funder);
         _advance(t);
-        vm.stopPrank();
-        vm.prank(seller.addr);
         vm.expectRevert(Baton.NotAllowed.selector);
-        baton.withdrawBond(1);
+        this.withdrawAs(seller, 1);
         baton.collectReturn(t, _collect(carriers[0]));
         assertEq(_has(funder), before, "repaid");
         // Nothing is outstanding now, so the rest can leave.
-        uint256 rest = _bondOf(seller.addr);
-        vm.prank(seller.addr);
-        baton.withdrawBond(rest);
+        _withdraw(seller, _bondOf(seller.addr));
     }
 
     /// The seller also carries parcels for someone else. Its own debts must not eat their cover.

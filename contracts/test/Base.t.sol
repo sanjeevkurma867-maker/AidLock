@@ -191,6 +191,12 @@ abstract contract Base is Test {
         baton.claimToPanel(t, "unboxing", type(uint256).max, p);
     }
 
+    /// The owner signs and a stranger sends it.
+    function _withdraw(Vm.Wallet memory w, uint256 amount) internal {
+        bytes32 body = keccak256(abi.encode(Hashes.WITHDRAW, w.addr, amount, baton.nonces(w.addr)));
+        baton.withdrawBond(w.addr, amount, _sig(w, _digest(body)));
+    }
+
     function _advance(Terms memory t) internal {
         bytes memory p =
             _pay(funder, baton.advanceAmount(t), baton.advanceNonce(baton.orderId(t)));
@@ -293,5 +299,9 @@ abstract contract Base is Test {
 
     function voteFor(Terms memory t, uint256 seat, address who) external {
         _vote(t, seat, who);
+    }
+
+    function withdrawAs(Vm.Wallet memory w, uint256 amount) external {
+        _withdraw(w, amount);
     }
 }

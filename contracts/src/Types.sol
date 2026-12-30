@@ -65,6 +65,8 @@ library Hashes {
     bytes32 internal constant VOTE =
         keccak256("Vote(bytes32 order,address accused,uint40 closesAt,address responsible)");
     bytes32 internal constant DEVICE = keccak256("Device(address operator,address device)");
+    bytes32 internal constant REVOKE = keccak256("Revoke(address device)");
+    bytes32 internal constant WITHDRAW = keccak256("Withdraw(address party,uint256 amount,uint256 nonce)");
 
     function hash(Terms calldata t) internal pure returns (bytes32) {
         // Split in two because one call with this many fields exceeds the stack.

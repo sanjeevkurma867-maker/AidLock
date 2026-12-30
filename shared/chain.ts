@@ -61,6 +61,10 @@ export class Chain {
   account = (who: Address) =>
     this.client.readContract({ address: this.net.baton, abi: batonAbi, functionName: "account", args: [who] });
 
+  /** How many times somebody has asked for their bond back. */
+  asked = (who: Address) =>
+    this.client.readContract({ address: this.net.baton, abi: batonAbi, functionName: "nonces", args: [who] });
+
   /** Asks the live contract what it would do, without sending anything. Null means it would accept. */
   async refusal(call: Call, from?: Address): Promise<string | null> {
     try {

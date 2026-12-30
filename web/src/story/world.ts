@@ -5,7 +5,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { BatonEvent, Chain } from "../../../shared/chain.ts";
 import {
   advanceAmount, advanceNonce, bondNonce, calls, claimNonce, CONTENTS, itemHash, NOBODY, orderId, randomHash,
-  rupees, signHandover, signOrder, signPayment, signTap, signTerms, signVote, text,
+  rupees, signHandover, signOrder, signPayment, signTap, signTerms, signVote, signWithdraw, text,
   type Call, type Handover, type Net, type Receipt, type Terms,
 } from "../../../shared/protocol.ts";
 
@@ -209,6 +209,12 @@ export class World {
     return { warehouse: warehouse.locked, courier: courier.locked };
   }
 
+  private async takeBond(who: Place): Promise<Call> {
+    const me = this.people[who];
+    const { bond } = await this.chain.account(me.address);
+    return calls.withdrawBond(this.net, me.address, bond, await signWithdraw(this.net, me, bond, await this.chain.asked(me.address)));
+  }
+
   /** Ways to wriggle out while holding the baton. The live contract refuses every one. */
   async escapes(holder: Place): Promise<Escape[]> {
     const { net, terms, people } = this;
@@ -267,8 +273,7 @@ export class World {
         : {
           label: "Take the bond and run",
           why: "The full price is locked until this is settled. It was locked before the parcel left the shop.",
-          call: calls.withdrawBond(net, (await this.chain.account(me.address)).bond),
-          from: me.address,
+          call: await this.takeBond(holder),
         },
     ];
   }

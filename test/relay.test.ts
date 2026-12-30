@@ -2,8 +2,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { encodeFunctionData } from "viem";
-import { batonAbi, testRupeeAbi } from "../shared/abi.ts";
-import { calls, CONTENTS, pack } from "../shared/protocol.ts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { batonAbi, poolsAbi, testRupeeAbi } from "../shared/abi.ts";
+import {
+  backNonce, bondNonce, calls, CONTENTS, pack, pools, randomHash, rupees, signPayment, signWithdraw, stakeNonce,
+} from "../shared/protocol.ts";
 import { World } from "../web/src/story/world.ts";
 import { setup } from "./setup.ts";
 
@@ -19,7 +22,7 @@ const relay = (list: unknown) => post("/api/relay", JSON.stringify({ calls: list
 
 test("forwards only signed Baton actions and test money", async () => {
   const { net } = env;
-  const admin = encodeFunctionData({ abi: batonAbi, functionName: "withdrawBond", args: [1n] });
+  const admin = encodeFunctionData({ abi: batonAbi, functionName: "depositBond", args: [1n] });
   const transfer = encodeFunctionData({ abi: testRupeeAbi, functionName: "transfer", args: [net.baton, 1n] });
   const hidden = encodeFunctionData({ abi: batonAbi, functionName: "multicall", args: [[admin]] });
   for (const bad of [
@@ -31,6 +34,47 @@ test("forwards only signed Baton actions and test money", async () => {
   }
   assert.equal((await post("/api/relay", "{")).status, 400);
   assert.equal((await post("/api/relay", `{"calls":"${"x".repeat(70_000)}"}`)).status, 413);
+});
+
+test("a carrier can put up a bond and take it back without ever holding gas", async () => {
+  const { net, chain } = env;
+  const carrier = privateKeyToAccount(generatePrivateKey());
+  const [salt, amount] = [randomHash(), rupees(500)];
+  const send = async (...list: object[]) => {
+    const r = await relay(list);
+    assert.equal(r.status, 200, r.body.error);
+    await chain.receipt(r.body.hash as `0x${string}`);
+  };
+  await send(
+    calls.mint(net, carrier.address, amount),
+    calls.addBond(net, carrier.address, amount, salt, await signPayment(net, carrier, amount, bondNonce(salt))),
+  );
+  assert.equal((await chain.account(carrier.address)).bond, amount);
+  const asks = async () => signWithdraw(net, carrier, amount, await chain.asked(carrier.address));
+  await send(calls.withdrawBond(net, carrier.address, amount, await asks()));
+  assert.equal(await chain.balance(carrier.address), amount);
+});
+
+test("serves the pools our factory made, and no lookalikes", async () => {
+  const { net, chain } = env;
+  const [rider, backer] = [generatePrivateKey(), generatePrivateKey()].map((k) => privateKeyToAccount(k));
+  const started = await chain.receipt((await relay([pools.start(net, rider.address, 1_200)])).body.hash as `0x${string}`);
+  assert.equal(started.events.length, 0, "a pool is no event of Baton itself");
+  const pool = await chain.client.readContract({ address: net.pools, abi: poolsAbi, functionName: "poolOf", args: [rider.address, 1_200n] });
+  const salt = randomHash();
+  const [own, theirs] = [rupees(100), rupees(1_000)];
+  const list = [
+    calls.mint(net, rider.address, own), calls.mint(net, backer.address, theirs),
+    pools.stake(pool, rider.address, own, salt, await signPayment(net, rider, own, stakeNonce(salt), pool)),
+    pools.back(pool, backer.address, theirs, salt, await signPayment(net, backer, theirs, backNonce(salt), pool)),
+  ];
+  const fake = await relay([{ ...list[3], to: rider.address }]);
+  assert.equal(fake.status, 400);
+  assert.match(fake.body.error!, /only forwards/);
+  const good = await relay(list);
+  assert.equal(good.status, 200, good.body.error);
+  await chain.receipt(good.body.hash as `0x${string}`);
+  assert.equal((await chain.account(pool)).bond, own + theirs, "all of it covers parcels now");
 });
 
 test("passes on the contract's reason when it refuses", async () => {

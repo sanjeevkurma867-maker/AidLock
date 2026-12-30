@@ -486,9 +486,7 @@ contract RulesTest is Base {
         // The fee has to be free money. The part that covers parcels cannot pay for it.
         t = _stuckAtCourier();
         uint256 free = _bondOf(carriers[1].addr) - _lockedOf(carriers[1].addr);
-        vm.stopPrank();
-        vm.prank(carriers[1].addr);
-        baton.withdrawBond(free - FEE + 1);
+        _withdraw(carriers[1], free - FEE + 1);
         vm.expectRevert(_bondTooLow(carriers[1].addr));
         this.escalateAs(t, carriers[1]);
     }
@@ -642,14 +640,31 @@ contract RulesTest is Base {
         _advance(t);
         _skip(t.returnWindow + 1);
         baton.finalize(t);
-        vm.expectRevert(_bondTooLow(makeAddr("stranger")));
-        baton.withdrawBond(0);
-        vm.stopPrank();
+        vm.expectRevert(_bondTooLow(seller.addr));
+        this.withdrawAs(seller, 0);
         // The funder has been paid, so nothing holds the seller's bond any more.
-        vm.prank(seller.addr);
-        baton.withdrawBond(BOND);
+        _withdraw(seller, BOND);
         assertEq(_has(seller), BOND + baton.advanceAmount(t));
         assertEq(_bondOf(seller.addr), 0);
+    }
+
+    function test_only_the_owner_can_ask_for_a_bond() public {
+        bytes32 d = _digest(keccak256(abi.encode(Hashes.WITHDRAW, carriers[0].addr, 5, 0)));
+        bytes memory good = _sig(carriers[0], d);
+        bytes memory forged = _sig(carriers[1], d);
+        vm.expectRevert(_badSig("owner"));
+        baton.withdrawBond(carriers[0].addr, 5, forged);
+        vm.expectRevert(_badSig("owner"));
+        baton.withdrawBond(carriers[0].addr, 6, good); // another amount
+        baton.withdrawBond(carriers[0].addr, 5, good);
+        vm.expectRevert(_badSig("owner"));
+        baton.withdrawBond(carriers[0].addr, 5, good); // the same signature again
+        assertEq(_has(carriers[0]), 5);
+        // Somebody who can send transactions needs no signature for their own bond.
+        vm.stopPrank();
+        vm.prank(carriers[0].addr);
+        baton.withdrawBond(carriers[0].addr, 1, "");
+        assertEq(_has(carriers[0]), 6);
     }
 
     /// Some tokens refuse a payment of nothing. The contract never sends one.
@@ -685,12 +700,17 @@ contract RulesTest is Base {
         baton.addDevice(owner, owner, a, a);
 
         vm.expectRevert(notAllowed);
-        baton.revokeDevice(scanner.addr);
-        vm.stopPrank();
-        vm.startPrank(owner);
-        baton.revokeDevice(scanner.addr);
+        baton.revokeDevice(address(77), ""); // nobody's scanner
+        d = _digest(keccak256(abi.encode(Hashes.REVOKE, scanner.addr)));
+        (a, b) = (_sig(carriers[0], d), _sig(scanner, d));
+        vm.expectRevert(_badSig("operator"));
+        baton.revokeDevice(scanner.addr, b); // a stolen scanner cannot decide this
+        baton.revokeDevice(scanner.addr, a);
+        (, uint40 since) = baton.devices(scanner.addr);
+        assertEq(since, clock);
+        _skip(60);
         vm.expectRevert(notAllowed);
-        baton.revokeDevice(scanner.addr); // the first moment stands
+        baton.revokeDevice(scanner.addr, a); // the first moment stands
     }
 
     /// A large carrier may keep its money in a wallet contract that several people control.
@@ -713,7 +733,7 @@ contract RulesTest is Base {
         baton.open(t, good, sigs, NEVER, p);
         _skip(60);
         baton.confirmDelivery(t, _sign(_h(address(company), buyer.addr, GRAMS, 0), seal, carriers[0], buyer));
-        company.run(address(baton), abi.encodeCall(baton.withdrawBond, (PRICE)));
+        company.run(address(baton), abi.encodeCall(baton.withdrawBond, (address(company), PRICE, "")));
         assertEq(token.balanceOf(address(company)), PRICE, "the bond comes back");
     }
 

@@ -8,6 +8,7 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {Multicall} from "@openzeppelin/contracts/utils/Multicall.sol";
+import {Nonces} from "@openzeppelin/contracts/utils/Nonces.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {IERC3009} from "./IERC3009.sol";
 import {Terms, Handover, Receipt, Hashes} from "./Types.sol";
@@ -33,7 +34,7 @@ import {Terms, Handover, Receipt, Hashes} from "./Types.sol";
 ///
 /// Every action is authorised by a signature, so anyone may submit the transaction.
 /// The submitter cannot change what was signed. There is no owner, no pause and no upgrade.
-contract Baton is EIP712, ReentrancyGuardTransient, Multicall {
+contract Baton is EIP712, ReentrancyGuardTransient, Multicall, Nonces {
     using SafeERC20 for IERC20;
     using Hashes for Terms;
     using Hashes for Handover;
@@ -398,10 +399,9 @@ contract Baton is EIP712, ReentrancyGuardTransient, Multicall {
         address reviewer = t.panel[seat];
         if ((uint256(o.votes) >> (2 * seat)) & 3 != 0) revert NotAllowed();
         // The deadline is unique to this sitting, so a vote cannot be replayed in a later one.
-        bytes32 digest = _hashTypedDataV4(
-            keccak256(abi.encode(Hashes.VOTE, id, o.holder, o.respondBy, responsible))
+        _onlySignedBy(
+            reviewer, keccak256(abi.encode(Hashes.VOTE, id, o.holder, o.respondBy, responsible)), sig, "reviewer"
         );
-        if (!SignatureChecker.isValidSignatureNow(reviewer, digest, sig)) revert BadSignature("reviewer");
 
         uint8 named;
         if (responsible == t.seller) named = NAMED_SELLER;
@@ -461,12 +461,17 @@ contract Baton is EIP712, ReentrancyGuardTransient, Multicall {
         emit BondAdded(msg.sender, amount);
     }
 
-    /// @notice Take out any part of a bond that is not covering a parcel or an early payment.
-    function withdrawBond(uint256 amount) external nonReentrant {
-        if (funded[msg.sender] != 0) revert NotAllowed();
-        if (amount == 0 || _take(msg.sender, amount) != amount) revert BondTooLow(msg.sender);
-        emit BondWithdrawn(msg.sender, amount);
-        _pay(msg.sender, amount);
+    /// @notice Take out any part of a bond that is not covering a parcel or an early payment. It goes
+    /// to its owner and nobody else, so anyone may bring the owner's signature. A contract that owns
+    /// a bond calls this itself and needs none.
+    function withdrawBond(address party, uint256 amount, bytes calldata sig) external nonReentrant {
+        if (msg.sender != party) {
+            _onlySignedBy(party, keccak256(abi.encode(Hashes.WITHDRAW, party, amount, _useNonce(party))), sig, "owner");
+        }
+        if (funded[party] != 0) revert NotAllowed();
+        if (amount == 0 || _take(party, amount) != amount) revert BondTooLow(party);
+        emit BondWithdrawn(party, amount);
+        _pay(party, amount);
     }
 
     /// @notice Let a scanner sign for its operator. The scanner signs too, so nobody
@@ -475,20 +480,24 @@ contract Baton is EIP712, ReentrancyGuardTransient, Multicall {
         external
     {
         if (devices[device].operator != address(0) || operator == device) revert NotAllowed();
-        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(Hashes.DEVICE, operator, device)));
-        if (!SignatureChecker.isValidSignatureNow(operator, digest, operatorSig)) revert BadSignature("operator");
-        if (!SignatureChecker.isValidSignatureNow(device, digest, deviceSig)) revert BadSignature("device");
+        bytes32 body = keccak256(abi.encode(Hashes.DEVICE, operator, device));
+        _onlySignedBy(operator, body, operatorSig, "operator");
+        _onlySignedBy(device, body, deviceSig, "device");
         devices[device].operator = operator;
         emit DeviceAdded(operator, device);
     }
 
     /// @notice Stop a lost or stolen scanner. Receipts it signed before this moment still count,
     /// so an operator cannot revoke a scanner to escape something it already signed for.
-    function revokeDevice(address device) external {
+    function revokeDevice(address device, bytes calldata sig) external {
         Device storage d = devices[device];
-        if (d.operator != msg.sender || d.revokedAt != 0) revert NotAllowed();
+        address operator = d.operator;
+        if (operator == address(0) || d.revokedAt != 0) revert NotAllowed();
+        if (msg.sender != operator) {
+            _onlySignedBy(operator, keccak256(abi.encode(Hashes.REVOKE, device)), sig, "operator");
+        }
         d.revokedAt = uint40(block.timestamp);
-        emit DeviceRevoked(msg.sender, device, d.revokedAt);
+        emit DeviceRevoked(operator, device, d.revokedAt);
     }
 
     /// @notice Collect a payment that could not be delivered earlier.
@@ -660,6 +669,11 @@ contract Baton is EIP712, ReentrancyGuardTransient, Multicall {
             if (d.operator == party && (d.revokedAt == 0 || at <= d.revokedAt)) return true;
         }
         return party.code.length != 0 && SignatureChecker.isValidSignatureNow(party, digest, sig);
+    }
+
+    /// @dev Signed by the party itself. None of its scanners will do.
+    function _onlySignedBy(address party, bytes32 body, bytes calldata sig, string memory who) private view {
+        if (!SignatureChecker.isValidSignatureNow(party, _hashTypedDataV4(body), sig)) revert BadSignature(who);
     }
 
     function _giveBaton(Terms calldata t, bytes32 id, Order storage o, address holder) private {

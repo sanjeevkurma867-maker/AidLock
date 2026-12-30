@@ -74,6 +74,7 @@ const types = {
     { name: "responsible", type: "address" },
   ],
   Device: [{ name: "operator", type: "address" }, { name: "device", type: "address" }],
+  Withdraw: [{ name: "party", type: "address" }, { name: "amount", type: "uint256" }, { name: "nonce", type: "uint256" }],
 } as const;
 
 const payTypes = {
@@ -149,6 +150,12 @@ export const signCancel = (net: Net, who: LocalAccount, order: Hex) =>
 export const signEscalate = (net: Net, who: LocalAccount, order: Hex, evidence: Hex) =>
   who.signTypedData({ domain: domain(net), types, primaryType: "Escalate", message: { order, holder: who.address, evidence } });
 
+/** Asks for a bond back. It can only ever go to its owner. `used` is how many times they asked before. */
+export const signWithdraw = (net: Net, who: LocalAccount, amount: bigint, used: bigint) =>
+  who.signTypedData({
+    domain: domain(net), types, primaryType: "Withdraw", message: { party: who.address, amount, nonce: used },
+  });
+
 export const signVote = (
   net: Net, who: LocalAccount, vote: { order: Hex; accused: Address; closesAt: number; responsible: Address },
 ) => who.signTypedData({ domain: domain(net), types, primaryType: "Vote", message: vote });
@@ -214,7 +221,7 @@ export const calls = {
   vote: (net: Net, t: Terms, seat: number, responsible: Address, sig: Hex) =>
     baton(net, "vote", [t, BigInt(seat), responsible, sig]),
   expire: (net: Net, t: Terms) => baton(net, "expire", [t]),
-  withdrawBond: (net: Net, amount: bigint) => baton(net, "withdrawBond", [amount]),
+  withdrawBond: (net: Net, owner: Address, amount: bigint, sig: Hex) => baton(net, "withdrawBond", [owner, amount, sig]),
   /** The wallet for a fingerprint. Making it twice does nothing. */
   createWallet: (net: Net, { x, y }: Point): Call => ({
     to: net.passkeys, data: encodeFunctionData({ abi: passkeysAbi, functionName: "create", args: [x, y] }),

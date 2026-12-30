@@ -13,7 +13,7 @@ import {
 
 const RELAYED = [
   "open", "cancel", "confirmDelivery", "advance", "finalize", "collectReturn", "confirmReturn", "openCase", "pass",
-  "reportWrongContents", "claimToPanel", "escalate", "vote", "expire", "addBond", "addDevice",
+  "reportWrongContents", "claimToPanel", "escalate", "vote", "expire", "addBond", "withdrawBond", "addDevice", "revokeDevice",
 ];
 const POOL_RELAYED = ["back", "stake", "leave", "takeOut", "unstake", "tidy"];
 const selectors = (abi: readonly { type: string; name?: string }[], names: string[]) => new Set(
